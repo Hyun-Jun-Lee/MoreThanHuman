@@ -58,6 +58,10 @@ MIN_TOPIC_PREP_SOURCE_COUNT = 3
 INCOMPLETE_TOPIC_PREP_CARD_REASON = "주제에 맞는 대화 준비 카드를 완성하지 못했어요."
 
 
+class IncompleteTopicPrepCard(Exception):
+    """LLM 응답에 필수 카드 내용이 빠진 경우예요."""
+
+
 def question_translation_language(target_language: LanguageCode) -> LanguageCode:
     """첫 질문을 학습 언어의 반대편 지원 언어로 번역한다."""
     if target_language == LanguageCode.ENGLISH:
@@ -170,34 +174,24 @@ class SearchService:
                       search_required=analysis.search_required)
             sources: list[SearchResultItem] = []
             if analysis.search_required:
-                prepared = await self._prepare_search_results(
-                    topic, language_context=language_context, analysis=analysis,
-                )
-                if not prepared.quality.is_sufficient:
-                    return self._build_low_quality_result(
-                        topic,
-                        prepared.sources,
-                        reason=prepared.quality.reason or "대화 준비에 사용할 검색 출처가 충분하지 않아요.",
-                        retry_suggestion=prepared.quality.retry_suggestion,
-                        language_context=language_context,
+                sources, failure = await self._search_topic_prep_sources(analysis, language_context)
+                if failure:
+                    return self._build_topic_prep_failure(topic, failure, language_context, search_required=True)
+
+            try:
+                with latency_span("topic_prep.card_generation"):
+                    card = await self._generate_topic_prep_card(
+                        topic, sources, language_context=language_context,
                     )
-                sources = prepared.sources
-
-            with latency_span("topic_prep.card_generation"):
-                card = await self._generate_topic_prep_card(
-                    topic,
-                    sources,
-                    language_context=language_context,
-                )
-            if not card.quality.is_sufficient:
-                return self._build_not_ready_topic_prep_result(
-                    topic,
-                    card.quality,
-                    language_context=language_context,
-                    use_quality_retry_suggestion=False,
-                    search_required=analysis.search_required,
-                )
-
+            except IncompleteTopicPrepCard:
+                return self._build_topic_prep_failure(topic, "CARD_INCOMPLETE", language_context,
+                                                      search_required=analysis.search_required, source_count=len(sources))
+            except Exception as error:
+                log_event("search.pipeline", level=logging.ERROR,
+                          stage="topic_prep.card_generation", status="error",
+                          exception_type=type(error).__name__)
+                return self._build_topic_prep_failure(topic, "CARD_GENERATION_FAILED", language_context,
+                                                      search_required=analysis.search_required, source_count=len(sources))
             return TopicPrepResult(
                 ready=True,
                 search_required=analysis.search_required,
@@ -220,20 +214,14 @@ class SearchService:
                       search_required=analysis.search_required)
             sources: list[SearchResultItem] = []
             if analysis.search_required:
-                prepared = await self._prepare_search_results(
-                    topic, language_context=language_context, analysis=analysis,
-                )
-                if not prepared.quality.is_sufficient:
+                sources, failure = await self._search_topic_prep_sources(analysis, language_context)
+                if failure:
                     with latency_span("topic_prep.card_ready"):
                         pass
-                    yield "card_ready", self._build_low_quality_result(
-                        topic, prepared.sources,
-                        reason=prepared.quality.reason or "대화 준비에 사용할 검색 출처가 충분하지 않아요.",
-                        retry_suggestion=prepared.quality.retry_suggestion,
-                        language_context=language_context,
+                    yield "card_ready", self._build_topic_prep_failure(
+                        topic, failure, language_context, search_required=True,
                     )
                     return
-                sources = prepared.sources
 
             display_language = resolve_topic_display_language(
                 topic, language_context.native_language
@@ -242,39 +230,50 @@ class SearchService:
                 topic, sources, language_context=language_context,
                 display_language=display_language,
             )
-            provider = LLMProviderFactory.create_provider(http_client=self.http_client)
             chunks: list[str] = []
             summary_sent = False
-            with latency_span("topic_prep.card_generation"):
-                with latency_span("topic_prep.card_llm_request", model=request.model):
-                    async for delta in provider.chat_completion_stream(request):
-                        chunks.append(delta)
-                        if not summary_sent:
-                            summary = completed_summary("".join(chunks))
-                            if summary is not None:
-                                summary_sent = True
-                                with latency_span("topic_prep.summary_ready"):
-                                    pass
-                                yield "summary_ready", summary
-                with latency_span("topic_prep.card_parse"):
-                    data = self._parse_json_response("".join(chunks))
-                with latency_span("topic_prep.card_build"):
-                    card = self._build_topic_prep_card_from_data(
-                        topic, sources, data, language_context=language_context,
-                        display_language=display_language,
-                    )
+            try:
+                provider = LLMProviderFactory.create_provider(http_client=self.http_client)
+                with latency_span("topic_prep.card_generation"):
+                    with latency_span("topic_prep.card_llm_request", model=request.model):
+                        async for delta in provider.chat_completion_stream(request):
+                            chunks.append(delta)
+                            if not summary_sent:
+                                summary = completed_summary("".join(chunks))
+                                if summary is not None:
+                                    summary_sent = True
+                                    with latency_span("topic_prep.summary_ready"):
+                                        pass
+                                    yield "summary_ready", summary
+                    with latency_span("topic_prep.card_parse"):
+                        data = self._parse_json_response("".join(chunks))
+                    if not self._has_complete_topic_prep_payload(
+                        str(data.get("summary") or "").strip(), data.get("directions"),
+                    ):
+                        yield "card_ready", self._build_topic_prep_failure(
+                            topic, "CARD_INCOMPLETE", language_context,
+                            search_required=analysis.search_required, source_count=len(sources),
+                        )
+                        return
+                    with latency_span("topic_prep.card_build"):
+                        card = self._build_topic_prep_card_from_data(
+                            topic, sources, data, language_context=language_context,
+                            display_language=display_language,
+                        )
+            except Exception as error:
+                log_event("search.pipeline", level=logging.ERROR,
+                          stage="topic_prep.card_generation", status="error",
+                          exception_type=type(error).__name__)
+                yield "card_ready", self._build_topic_prep_failure(
+                    topic, "CARD_GENERATION_FAILED", language_context,
+                    search_required=analysis.search_required, source_count=len(sources),
+                )
+                return
 
-            if card.quality.is_sufficient:
-                result = TopicPrepResult(
-                    ready=True, search_required=analysis.search_required,
-                    language=language_context, card=card, quality=card.quality,
-                )
-            else:
-                result = self._build_not_ready_topic_prep_result(
-                    topic, card.quality, language_context=language_context,
-                    use_quality_retry_suggestion=False,
-                    search_required=analysis.search_required,
-                )
+            result = TopicPrepResult(
+                ready=True, search_required=analysis.search_required,
+                language=language_context, card=card, quality=card.quality,
+            )
             with latency_span("topic_prep.card_ready"):
                 pass
             yield "card_ready", result
@@ -505,6 +504,84 @@ class SearchService:
             analysis=analysis,
             sources=accepted_sources,
             quality=quality,
+        )
+
+    async def _search_topic_prep_sources(
+        self,
+        analysis: QueryAnalysis,
+        language_context: LearningLanguageContext,
+    ) -> tuple[list[SearchResultItem], str | None]:
+        """FreeChat 검색은 출처 AI 판정 없이 참고 자료만 수집해요."""
+        try:
+            with latency_span("search.provider_search"):
+                raw_results = await self._search_duckduckgo(
+                    analysis.enhanced_query, analysis, language_context=language_context,
+                )
+        except Exception as error:
+            log_event("search.pipeline", level=logging.ERROR, stage="provider_search",
+                      status="error", exception_type=type(error).__name__)
+            return [], "SEARCH_FAILED"
+
+        sources = [
+            SearchResultItem(
+                title=str(item.get("title") or "").strip(),
+                url=str(item.get("href") or "").strip(),
+                snippet=str(item.get("body") or "").strip()[:300],
+            )
+            for item in raw_results
+            if str(item.get("title") or "").strip()
+            and str(item.get("href") or "").strip()
+        ]
+        log_event("search.pipeline", stage="source_collection", status="ok",
+                  source_count=len(sources))
+        return (sources, None) if sources else ([], "SEARCH_NO_RESULTS")
+
+    def _build_topic_prep_failure(
+        self,
+        topic: str,
+        failure_reason: str,
+        language_context: LearningLanguageContext,
+        *,
+        search_required: bool,
+        source_count: int = 0,
+    ) -> TopicPrepResult:
+        """실패 유형을 API와 로그에 남기고 사용자 안내를 구분해요."""
+        log_event("search.pipeline", level=logging.WARNING, stage="topic_prep.result",
+                  status="not_ready", failure_reason=failure_reason)
+        messages = {
+            LanguageCode.KOREAN: {
+                "SEARCH_FAILED": "검색 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요.",
+                "SEARCH_NO_RESULTS": "검색 결과를 찾지 못했어요. 주제를 바꿔 다시 시도해 주세요.",
+                "CARD_GENERATION_FAILED": "대화 준비 카드를 생성하지 못했어요. 다시 시도해 주세요.",
+                "CARD_INCOMPLETE": "대화 방향과 질문을 완성하지 못했어요. 다시 시도해 주세요.",
+            },
+            LanguageCode.ENGLISH: {
+                "SEARCH_FAILED": "Search failed. Please try again shortly.",
+                "SEARCH_NO_RESULTS": "No search results were found. Try another topic.",
+                "CARD_GENERATION_FAILED": "The conversation card could not be created. Please retry.",
+                "CARD_INCOMPLETE": "The conversation questions could not be completed. Please retry.",
+            },
+            LanguageCode.CHINESE: {
+                "SEARCH_FAILED": "搜索失败，请稍后重试。",
+                "SEARCH_NO_RESULTS": "未找到搜索结果，请换个话题重试。",
+                "CARD_GENERATION_FAILED": "对话卡片生成失败，请重试。",
+                "CARD_INCOMPLETE": "对话问题未能生成完整，请重试。",
+            },
+        }
+        reason = messages[language_context.feedback_language][failure_reason]
+        quality = TopicPrepQuality(
+            is_sufficient=False, source_count=source_count,
+            has_enough_sources=source_count >= MIN_TOPIC_PREP_SOURCE_COUNT,
+            relevance=False, freshness=False, specificity=False,
+            reason=reason, retry_suggestion=reason,
+        )
+        return TopicPrepResult(
+            ready=False, search_required=search_required,
+            language=language_context, quality=quality,
+            retry_guidance=reason,
+            example_topics=self._build_example_topics(topic, language_context=language_context)
+            if search_required else [],
+            failure_reason=failure_reason,
         )
 
     async def _analyze_query(
@@ -1109,6 +1186,10 @@ class SearchService:
                 llm_fields.update(self._llm_response_log_fields(response))
             with latency_span("topic_prep.card_parse"):
                 data = self._parse_json_response(response.content)
+            if not self._has_complete_topic_prep_payload(
+                str(data.get("summary") or "").strip(), data.get("directions"),
+            ):
+                raise IncompleteTopicPrepCard()
             with latency_span("topic_prep.card_build"):
                 return self._build_topic_prep_card_from_data(
                     topic,
@@ -1117,7 +1198,7 @@ class SearchService:
                     language_context=language_context,
                     display_language=display_language,
                 )
-        except ExternalAPIException:
+        except (ExternalAPIException, IncompleteTopicPrepCard):
             raise
         except Exception as e:
             log_event("search.pipeline", level=logging.ERROR,
@@ -1194,10 +1275,7 @@ Target-language practice priorities:
 {topic_prep_priorities}
 
 Create a conversation card from the user's topic.
-Judge whether the topic supports a complete, relevant card. Use the quality fields to describe
-the card's relevance to the topic, appropriate treatment of time-sensitive claims, and specificity.
-If the topic is too vague for a concrete card, set is_sufficient to false and explain how to make it more specific.
-If sufficient, create a short {display_name} summary and exactly three conversation directions.
+Create a short {display_name} summary and exactly three conversation directions.
 Each direction must use one of these direction values: {directions}.
 Each direction must include exactly three first questions.
 Questions must be specific to the topic and must not be generic questions like "Do you like baseball?"
@@ -1208,18 +1286,8 @@ accepted search results support them. Without search results, rely only on the u
 For sufficient cards, write the summary, titles, and descriptions in {display_name}.
 Write every first question in {target_name}.
 For each first question, provide a faithful {translation_name} translation in the same order.
-When is_sufficient is false, write quality reason and retry_suggestion in {feedback_name} so the learner can recover.
-
 Respond only in JSON:
 {{
-  "quality": {{
-    "is_sufficient": true,
-    "relevance": true,
-    "freshness": true,
-    "specificity": true,
-    "reason": "brief reason",
-    "retry_suggestion": null
-  }},
   "summary": "3-5 short {display_name} sentences about the topic.",
   "directions": [
     {{
@@ -1277,31 +1345,19 @@ Respond only in JSON:
         display_language = display_language or resolve_topic_display_language(
             topic, language_context.native_language
         )
-        quality_data = data.get("quality", {})
         raw_directions = data.get("directions", [])
         summary = str(data.get("summary") or "").strip()
-        llm_is_sufficient = self._as_json_bool(quality_data.get("is_sufficient", False))
         has_complete_card = self._has_complete_topic_prep_payload(summary, raw_directions)
-        is_sufficient = llm_is_sufficient and has_complete_card
-        reason = quality_data.get("reason")
-        retry_suggestion = quality_data.get("retry_suggestion")
-
-        if llm_is_sufficient and not has_complete_card:
-            reason = reason or INCOMPLETE_TOPIC_PREP_CARD_REASON
-            retry_suggestion = retry_suggestion or self._build_retry_guidance(
-                topic,
-                language_context=language_context,
-            )
 
         quality = TopicPrepQuality(
-            is_sufficient=is_sufficient,
+            is_sufficient=has_complete_card,
             source_count=len(sources),
             has_enough_sources=len(sources) >= MIN_TOPIC_PREP_SOURCE_COUNT,
-            relevance=self._as_json_bool(quality_data.get("relevance", False)),
-            freshness=self._as_json_bool(quality_data.get("freshness", False)),
-            specificity=self._as_json_bool(quality_data.get("specificity", False)),
-            reason=reason,
-            retry_suggestion=retry_suggestion,
+            relevance=has_complete_card,
+            freshness=has_complete_card,
+            specificity=has_complete_card,
+            reason=None if has_complete_card else INCOMPLETE_TOPIC_PREP_CARD_REASON,
+            retry_suggestion=None,
         )
 
         directions = self._normalize_topic_prep_directions(
@@ -1507,84 +1563,6 @@ Respond only in JSON:
         if display_language == LanguageCode.CHINESE:
             return "请围绕这个主题重新输入想讨论的方向。"
         return "Please enter a focus that stays within this topic."
-
-    def _build_low_quality_result(
-        self,
-        topic: str,
-        sources: list[SearchResultItem],
-        reason: str,
-        retry_suggestion: str | None = None,
-        language_context: LearningLanguageContext | None = None,
-    ) -> TopicPrepResult:
-        """검색 품질 부족 결과 생성"""
-        language_context = ensure_language_context(language_context)
-        quality = TopicPrepQuality(
-            is_sufficient=False,
-            source_count=len(sources),
-            has_enough_sources=len(sources) >= MIN_TOPIC_PREP_SOURCE_COUNT,
-            relevance=False,
-            freshness=False,
-            specificity=False,
-            reason=reason,
-            retry_suggestion=retry_suggestion,
-        )
-        return self._build_not_ready_topic_prep_result(
-            topic,
-            quality,
-            language_context=language_context,
-        )
-
-    def _build_not_ready_topic_prep_result(
-        self,
-        topic: str,
-        quality: TopicPrepQuality,
-        *,
-        language_context: LearningLanguageContext | None = None,
-        use_quality_retry_suggestion: bool = True,
-        search_required: bool = True,
-    ) -> TopicPrepResult:
-        """Topic Prep not-ready 응답의 retry/example 정합성을 맞춘다."""
-        language_context = ensure_language_context(language_context)
-        if not search_required:
-            guidance = self._direct_topic_retry_guidance(language_context)
-            return TopicPrepResult(
-                ready=False,
-                search_required=False,
-                language=language_context,
-                quality=quality.model_copy(update={"retry_suggestion": guidance}),
-                retry_guidance=guidance,
-                example_topics=[],
-            )
-        example_topics = self._build_example_topics(
-            topic,
-            language_context=language_context,
-        )
-        retry_guidance = (
-            quality.retry_suggestion if use_quality_retry_suggestion else None
-        ) or self._build_retry_guidance(
-            topic,
-            language_context=language_context,
-            example_topics=example_topics,
-        )
-        final_quality = quality.model_copy(
-            update={"retry_suggestion": retry_guidance},
-        )
-        return TopicPrepResult(
-            ready=False,
-            search_required=search_required,
-            language=language_context,
-            quality=final_quality,
-            retry_guidance=retry_guidance,
-            example_topics=example_topics,
-        )
-
-    @staticmethod
-    def _direct_topic_retry_guidance(language_context: LearningLanguageContext) -> str:
-        if language_context.feedback_language == LanguageCode.ENGLISH:
-            return "Please describe a more specific conversation situation or experience."
-        if language_context.feedback_language == LanguageCode.CHINESE:
-            return "请更具体地描述想讨论的情境或经历。"
-        return "대화하고 싶은 상황이나 경험을 좀 더 구체적으로 입력해주세요."
 
     def _build_retry_guidance(
         self,

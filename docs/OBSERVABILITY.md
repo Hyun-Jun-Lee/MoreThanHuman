@@ -52,17 +52,17 @@ nginx `request_time`은 nginx가 요청을 읽기 시작한 때부터 응답 전
 
 임시 로컬 HTTP 서버의 인증 의존성을 테스트 값으로 대체한 1회에서는 클라이언트가 `summary_ready`를 요청 후 4.07초, `card_ready`를 6.39초에 받았어요. 두 이벤트 간격은 2.31초였고 서버 로그의 시작 시각은 각각 4.06초와 6.38초였어요. 이 값도 실제 인증·프로필 조회 및 모바일 렌더링은 포함하지 않아요.
 
-`POST /api/search/topic-prep/`는 요청별 `trace_id`에서 `topic_prep.total`과 `search.query_analysis` → `search.provider_search` → `search.quality_judge` → `topic_prep.card_generation`의 완료 로그를 남겨요. `search_decision.search_required=false`이면 검색·출처 판정 로그 없이 카드 생성으로 이동해요. 각 `duration_ms`는 해당 단계의 시작부터 완료까지이고 `start_offset_ms`는 API 요청 시작 기준이에요. 검색 결과가 없으면 품질 판정을, 검색 품질이 부족하면 카드 생성을 건너뛰므로 해당 단계 로그가 없어요. 실패 단계에는 `status=error`를 남기고 예외는 기존 응답 정책대로 전파해요. 이미 있는 provider 세부 로그와 함께 비교할 수 있으며 검색어·출처 본문·LLM 응답은 로그에 넣지 않아요. `topic_prep.total`에는 결과 구성도 포함되고, 전체 요청의 `auth` 및 응답 직렬화는 포함되지 않아요. 이 단계들은 포함 관계가 있으므로 `topic_prep.total`과 하위 시간을 더하지 않아요.
+`POST /api/search/topic-prep/`는 요청별 `trace_id`에서 `topic_prep.total`과 `search.query_analysis` → `search.provider_search` → `topic_prep.card_generation`의 완료 로그를 남겨요. `search_decision.search_required=false`이면 검색 없이 카드 생성으로 이동해요. 각 `duration_ms`는 해당 단계의 시작부터 완료까지이고 `start_offset_ms`는 API 요청 시작 기준이에요. 검색 호출 오류·결과 없음은 카드 생성을 건너뛰고 `topic_prep.result`에 `status=not_ready`와 `failure_reason`을 남겨요. 카드 생성 오류·내용 미완성도 별도 코드로 기록해요. 검색어·출처 본문·LLM 응답은 로그에 넣지 않아요. `topic_prep.total`에는 결과 구성도 포함되고 전체 요청의 `auth` 및 응답 직렬화는 포함되지 않아요.
 
 검색어 분석은 `search.query_analysis.llm_request`와 `search.query_analysis.parse`, 카드 생성은 `topic_prep.card_llm_request`·`topic_prep.card_parse`·`topic_prep.card_build`로 나눠 기록해요. LLM 요청 로그에는 요청 모델명, OpenRouter가 응답 메타데이터로 제공한 실제 provider·service tier·생성 시간, 입력·출력 토큰 수와 응답 글자 수를 기록해요. 메타데이터가 없으면 해당 필드는 생략해요. OpenRouter 호출 시간은 HTTP 연결·라우팅·모델 처리·응답 수신을 모두 포함하며, 생성 시간 메타데이터는 공급자 측 값이므로 둘을 단순한 네트워크 지연 차이로 해석하지 않아요.
 
 프로필 조회의 `auth.profile.select`는 `profiles` ORM 조회·행 fetch·객체 구성을 포함해요. 같은 요청의 `db_slow_query`는 커서 실행 시간을 기록하므로 두 구간의 차이로 Python 측 잔여 비용을 대략 확인할 수 있어요. SQL 실행 시간만으로 DB 서버 처리와 서울–시드니 왕복 시간을 분리할 수는 없으며, 이를 확인할 때는 별도 진단에서 같은 연결의 `SELECT 1`과 프로필 조회, 서버 측 실행 계획을 비교해요.
 
-검색 공급자 안에서는 `search.provider_load`(ddgs import), `search.provider_client`(클라이언트 생성), `search.provider_request`(ddgs 텍스트 검색), `search.provider_normalize`(결과 정규화)를 같은 요청 ID로 기록해요. 검색 호출에는 설정된 `backend`·`region`·`requested_results`·`recency_intent`와 성공 시 `result_count`, 오류 시 `exception_type`만 남겨요. `backend=auto`일 때 ddgs 내부에서 실제로 선택한 검색 엔진이나 재시도 횟수는 이 로그만으로 식별할 수 없어요. 공급자 전체 `search.provider_search`는 스레드 실행 대기를 포함하므로 내부 구간의 합보다 길 수 있어요. 수집 상한은 기본 6개이며 `source_count`·`accepted_count`·`sufficient`를 함께 비교해 품질 변화를 확인해요.
+검색 공급자 안에서는 `search.provider_load`(ddgs import), `search.provider_client`(클라이언트 생성), `search.provider_request`(ddgs 텍스트 검색), `search.provider_normalize`(결과 정규화)를 같은 요청 ID로 기록해요. 검색 호출에는 설정된 `backend`·`region`·`requested_results`·`recency_intent`와 성공 시 `result_count`, 오류 시 `exception_type`만 남겨요. `backend=auto`일 때 ddgs 내부에서 실제로 선택한 검색 엔진이나 재시도 횟수는 이 로그만으로 식별할 수 없어요. 공급자 전체 `search.provider_search`는 스레드 실행 대기를 포함하므로 내부 구간의 합보다 길 수 있어요. Topic Prep의 수집 상한은 기본 6개이며 `source_count`와 `failure_reason`으로 결과를 확인해요.
 
-`search.quality_judge`는 `SEARCH_QUALITY_JUDGE_MODEL`의 OpenRouter 모델을 사용하며 `search.pipeline`의 `quality_judge` 시작·완료 로그에 모델명을 남겨요. 검색어 분석과 준비 카드 생성은 기존 `LLM_PROVIDER`·`OPENROUTER_MODEL` 설정을 유지해요. 모델 교체 전후에는 같은 주제로 준비 카드 완성 여부와 출처 채택 수까지 함께 비교해요.
+일반 검색 API의 `search.quality_judge`는 `SEARCH_QUALITY_JUDGE_MODEL`을 사용해요. Topic Prep은 출처 평가 AI를 호출하지 않아요. 검색어 분석과 준비 카드 생성은 기존 `LLM_PROVIDER`·`OPENROUTER_MODEL` 설정을 유지해요.
 
-Topic Prep의 OpenRouter 요청은 모델 환경변수를 나누지 않고 검색 필요 여부 분석·출처 품질 판정에 `provider.sort=latency`, 카드 생성에 `provider.sort=throughput`을 전달해요. Ollama 요청에는 OpenRouter 전용 옵션을 보내지 않아요. structured output 미지원으로 재시도할 때도 `provider.sort`를 유지하며 `response_format`만 제외해요. 실제 선택된 upstream provider와 `service_tier`는 LLM 세부 로그에서 확인해요.
+Topic Prep의 OpenRouter 요청은 검색 필요 여부 분석에 `provider.sort=latency`, 카드 생성에 `provider.sort=throughput`을 전달해요. Ollama 요청에는 OpenRouter 전용 옵션을 보내지 않아요. structured output 미지원으로 재시도할 때도 `provider.sort`를 유지하며 `response_format`만 제외해요. 실제 선택된 upstream provider와 `service_tier`는 LLM 세부 로그에서 확인해요.
 
 ## 로컬 조회
 

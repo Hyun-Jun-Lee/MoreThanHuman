@@ -14,7 +14,7 @@ from domains.search.schemas import (
     TopicPrepQuality,
 )
 from domains.search.query import build_rule_query_analysis
-from domains.search.service import PreparedSearchResult, SearchService, resolve_topic_display_language
+from domains.search.service import IncompleteTopicPrepCard, PreparedSearchResult, SearchService, resolve_topic_display_language
 from shared.language import LanguageCode, LearningLanguageContext
 from shared.logging_config import request_context
 
@@ -110,6 +110,13 @@ def _prepared(topic: str, sources: list[SearchResultItem], is_sufficient: bool =
     )
 
 
+def _search_from_prepared(fake_prepare):
+    async def search(analysis, language_context):
+        prepared = await fake_prepare(analysis.original_query, language_context=language_context, analysis=analysis)
+        return prepared.sources, None
+    return search
+
+
 async def _search_required_analysis(topic: str, **_kwargs):
     return build_rule_query_analysis(topic, current_date="2026-06-04")
 
@@ -149,15 +156,11 @@ async def test_topic_prep_logs_each_stage_without_topic_text(monkeypatch, capsys
     async def fake_search(_query, _analysis, **_kwargs):
         return [_raw_result(index) for index in range(1, 4)]
 
-    async def fake_judge(_query, sources, _analysis, **_kwargs):
-        return sources, _prepared(topic, sources).quality
-
     async def fake_card(_topic, sources, **_kwargs):
         return _card(topic, sources)
 
     monkeypatch.setattr(service, "_analyze_query", fake_analyze)
     monkeypatch.setattr(service, "_search_duckduckgo", fake_search)
-    monkeypatch.setattr(service, "_judge_search_quality", fake_judge)
     monkeypatch.setattr(service, "_generate_topic_prep_card", fake_card)
     token = request_context.set({"trace_id": "a" * 32, "request_id": "b" * 32})
     try:
@@ -171,18 +174,18 @@ async def test_topic_prep_logs_each_stage_without_topic_text(monkeypatch, capsys
     assert analysis_calls == 1
     assert set(stages) >= {
         "topic_prep.total", "search.query_analysis", "search.provider_search",
-        "search.quality_judge", "topic_prep.card_generation",
+        "topic_prep.card_generation",
     }
     assert all(stages[name]["status"] == "ok" for name in (
         "topic_prep.total", "search.query_analysis", "search.provider_search",
-        "search.quality_judge", "topic_prep.card_generation",
+        "topic_prep.card_generation",
     ))
     assert all(stages[name]["trace_id"] == "a" * 32 for name in stages)
     assert topic not in json.dumps(rows)
 
 
 @pytest.mark.asyncio
-async def test_topic_prep_logs_failed_stage_and_preserves_exception(monkeypatch, capsys):
+async def test_topic_prep_logs_failed_search_as_not_ready(monkeypatch, capsys):
     service = SearchService()
 
     async def fake_analyze(query, **_kwargs):
@@ -195,8 +198,7 @@ async def test_topic_prep_logs_failed_stage_and_preserves_exception(monkeypatch,
     monkeypatch.setattr(service, "_search_duckduckgo", fake_search)
     token = request_context.set({"trace_id": "a" * 32, "request_id": "b" * 32})
     try:
-        with pytest.raises(RuntimeError, match="private upstream payload"):
-            await service.prepare_topic("private search topic")
+        result = await service.prepare_topic("private search topic")
     finally:
         request_context.reset(token)
 
@@ -205,8 +207,43 @@ async def test_topic_prep_logs_failed_stage_and_preserves_exception(monkeypatch,
         "topic_prep.total", "search.query_analysis", "search.provider_search",
     }}
     assert stages["search.provider_search"]["status"] == "error"
-    assert stages["topic_prep.total"]["status"] == "error"
+    assert stages["topic_prep.total"]["status"] == "ok"
+    assert result.failure_reason == "SEARCH_FAILED"
+    assert any(row.get("failure_reason") == "SEARCH_FAILED" for row in rows)
     assert "private upstream payload" not in json.dumps(rows)
+
+
+@pytest.mark.asyncio
+async def test_topic_prep_search_does_not_call_source_judge(monkeypatch):
+    service = SearchService()
+
+    async def search(_query, _analysis, **_kwargs):
+        return [_raw_result(1)]
+
+    async def fail_judge(*_args, **_kwargs):
+        raise AssertionError("source judge must not run")
+
+    monkeypatch.setattr(service, "_search_duckduckgo", search)
+    monkeypatch.setattr(service, "_judge_search_quality", fail_judge)
+    sources, failure = await service._search_topic_prep_sources(
+        build_rule_query_analysis("recent Dodgers result"), LearningLanguageContext(),
+    )
+    assert failure is None
+    assert len(sources) == 1
+
+
+@pytest.mark.asyncio
+async def test_topic_prep_search_without_results_returns_reason(monkeypatch):
+    service = SearchService()
+
+    async def search(_query, _analysis, **_kwargs):
+        return []
+
+    monkeypatch.setattr(service, "_search_duckduckgo", search)
+    monkeypatch.setattr(service, "_analyze_query", _search_required_analysis)
+    result = await service.prepare_topic("recent Dodgers result")
+    assert result.ready is False
+    assert result.failure_reason == "SEARCH_NO_RESULTS"
 
 
 @pytest.mark.asyncio
@@ -223,7 +260,7 @@ async def test_prepare_topic_returns_ready_card_when_search_quality_is_sufficien
     ):
         return _card(topic, sources)
 
-    monkeypatch.setattr(service, "_prepare_search_results", fake_prepare)
+    monkeypatch.setattr(service, "_search_topic_prep_sources", _search_from_prepared(fake_prepare))
     monkeypatch.setattr(service, "_analyze_query", _search_required_analysis)
     monkeypatch.setattr(service, "_generate_topic_prep_card", fake_generate)
 
@@ -258,7 +295,7 @@ async def test_prepare_topic_passes_accepted_search_results_to_card_llm(monkeypa
             }))
 
     monkeypatch.setattr(service, "_analyze_query", _search_required_analysis)
-    monkeypatch.setattr(service, "_prepare_search_results", fake_prepare)
+    monkeypatch.setattr(service, "_search_topic_prep_sources", _search_from_prepared(fake_prepare))
     monkeypatch.setattr(
         "domains.search.service.LLMProviderFactory.create_provider",
         lambda **_kwargs: Provider(),
@@ -320,7 +357,7 @@ async def test_prepare_topic_skips_search_when_analysis_says_unnecessary(monkeyp
         )
 
     monkeypatch.setattr(service, "_generate_llm_query_analysis", fake_llm_analysis)
-    monkeypatch.setattr(service, "_prepare_search_results", fail_if_searched)
+    monkeypatch.setattr(service, "_search_topic_prep_sources", fail_if_searched)
     monkeypatch.setattr(service, "_generate_topic_prep_card", fake_generate)
 
     result = await service.prepare_topic(topic)
@@ -342,9 +379,7 @@ async def test_direct_topic_prep_failure_does_not_claim_search_failed(monkeypatc
         return replace(build_rule_query_analysis(topic), search_required=False)
 
     async def fake_generate(_topic, sources, **_kwargs):
-        return service._build_topic_prep_card_from_data(
-            topic, sources, {"quality": {"is_sufficient": False}, "summary": "", "directions": []},
-        )
+        raise IncompleteTopicPrepCard()
 
     monkeypatch.setattr(service, "_analyze_query", fake_analyze)
     monkeypatch.setattr(service, "_generate_topic_prep_card", fake_generate)
@@ -381,7 +416,7 @@ async def test_topic_prep_followups_generate_without_repeating_search(monkeypatc
                 }))
             return FakeResponse(json.dumps({"directions": _direction_payload()}))
 
-    monkeypatch.setattr(service, "_prepare_search_results", fail_if_searched)
+    monkeypatch.setattr(service, "_search_topic_prep_sources", fail_if_searched)
     monkeypatch.setattr("domains.search.service.LLMProviderFactory.create_provider", lambda **kwargs: FakeProvider())
 
     focus = await service.prepare_custom_focus_questions("면접 자기소개 연습", "강점 설명")
@@ -396,34 +431,28 @@ async def test_topic_prep_followups_generate_without_repeating_search(monkeypatc
 
 
 @pytest.mark.asyncio
-async def test_prepare_topic_rejects_when_source_count_is_too_low(monkeypatch):
+async def test_prepare_topic_accepts_one_search_result(monkeypatch):
     service = SearchService()
 
     async def fake_prepare(topic: str, language_context=None, analysis=None):
         return _prepared(topic, _sources()[:1], is_sufficient=False)
 
-    async def fail_if_called(
-        _topic: str,
-        _sources: list[SearchResultItem],
-        language_context=None,
-    ):
-        raise AssertionError("LLM card generation should not run for low source count")
+    async def generate(topic, sources, **_kwargs):
+        return _card(topic, sources)
 
-    monkeypatch.setattr(service, "_prepare_search_results", fake_prepare)
+    monkeypatch.setattr(service, "_search_topic_prep_sources", _search_from_prepared(fake_prepare))
     monkeypatch.setattr(service, "_analyze_query", _search_required_analysis)
-    monkeypatch.setattr(service, "_generate_topic_prep_card", fail_if_called)
+    monkeypatch.setattr(service, "_generate_topic_prep_card", generate)
 
     result = await service.prepare_topic("recent game")
 
-    assert result.ready is False
-    assert result.card is None
-    assert result.quality.has_enough_sources is False
-    assert result.retry_guidance is not None
-    assert result.example_topics
+    assert result.ready is True
+    assert len(result.card.sources) == 1
+    assert result.card.sources[0].title.startswith("Dodgers")
 
 
 @pytest.mark.asyncio
-async def test_prepare_topic_rejects_when_llm_quality_gate_fails(monkeypatch):
+async def test_prepare_topic_ignores_llm_quality_flag_when_card_is_complete(monkeypatch):
     service = SearchService()
 
     async def fake_prepare(topic: str, language_context=None, analysis=None):
@@ -436,21 +465,18 @@ async def test_prepare_topic_rejects_when_llm_quality_gate_fails(monkeypatch):
     ):
         return _card(topic, sources, is_sufficient=False)
 
-    monkeypatch.setattr(service, "_prepare_search_results", fake_prepare)
+    monkeypatch.setattr(service, "_search_topic_prep_sources", _search_from_prepared(fake_prepare))
     monkeypatch.setattr(service, "_analyze_query", _search_required_analysis)
     monkeypatch.setattr(service, "_generate_topic_prep_card", fake_generate)
 
     result = await service.prepare_topic("요즘 이슈")
 
-    assert result.ready is False
-    assert result.card is None
-    assert result.quality.is_sufficient is False
-    assert "날짜" in result.retry_guidance
-    assert "팀" in result.retry_guidance
+    assert result.ready is True
+    assert result.card is not None
 
 
 @pytest.mark.asyncio
-async def test_prepare_topic_uses_feedback_language_when_llm_card_quality_fails(monkeypatch):
+async def test_prepare_topic_does_not_fail_for_quality_flag_with_chinese_feedback(monkeypatch):
     service = SearchService()
     context = LearningLanguageContext(
         native_language="zh",
@@ -469,17 +495,14 @@ async def test_prepare_topic_uses_feedback_language_when_llm_card_quality_fails(
     ):
         return _card(topic, sources, is_sufficient=False)
 
-    monkeypatch.setattr(service, "_prepare_search_results", fake_prepare)
+    monkeypatch.setattr(service, "_search_topic_prep_sources", _search_from_prepared(fake_prepare))
     monkeypatch.setattr(service, "_analyze_query", _search_required_analysis)
     monkeypatch.setattr(service, "_generate_topic_prep_card", fake_generate)
 
     result = await service.prepare_topic("预约", language_context=context)
 
-    assert result.ready is False
-    assert result.card is None
-    assert "请加入具体事件" in result.retry_guidance
-    assert result.quality.retry_suggestion == result.retry_guidance
-    assert all("韩语" in example for example in result.example_topics)
+    assert result.ready is True
+    assert result.card is not None
 
 
 @pytest.mark.asyncio
@@ -507,7 +530,7 @@ async def test_prepare_topic_uses_english_feedback_for_korean_practice_retry(mon
     ):
         raise AssertionError("LLM card generation should not run for low source count")
 
-    monkeypatch.setattr(service, "_prepare_search_results", fake_prepare)
+    monkeypatch.setattr(service, "_search_topic_prep_sources", _search_from_prepared(fake_prepare))
     monkeypatch.setattr(service, "_analyze_query", _search_required_analysis)
     monkeypatch.setattr(service, "_generate_topic_prep_card", fail_if_called)
 
@@ -515,7 +538,8 @@ async def test_prepare_topic_uses_english_feedback_for_korean_practice_retry(mon
 
     assert result.ready is False
     assert result.card is None
-    assert result.retry_guidance.startswith("I could not find")
+    assert result.failure_reason == "CARD_GENERATION_FAILED"
+    assert result.retry_guidance.startswith("The conversation card")
     assert all("Korean" in example for example in result.example_topics)
 
 
@@ -567,7 +591,20 @@ def test_build_topic_prep_card_rejects_incomplete_sufficient_llm_payload(data):
 
     assert card.quality.is_sufficient is False
     assert card.quality.reason == "주제에 맞는 대화 준비 카드를 완성하지 못했어요."
-    assert card.quality.retry_suggestion is not None
+    assert card.quality.retry_suggestion is None
+
+
+def test_complete_card_ignores_llm_sufficiency_opinion():
+    service = SearchService()
+    card = service._build_topic_prep_card_from_data(
+        "recent Dodgers game result", _sources(),
+        {
+            "quality": {"is_sufficient": False},
+            "summary": "Talk about a recent Dodgers game.",
+            "directions": _direction_payload(),
+        },
+    )
+    assert card.quality.is_sufficient is True
 
 
 def test_build_example_topics_uses_feedback_language_for_korean_practice_examples():

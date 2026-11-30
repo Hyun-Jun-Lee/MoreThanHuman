@@ -34,7 +34,7 @@ _allowed_fields = {
     "db_pool_wait_count", "db_pool_wait_total_ms", "db_pool_wait_max_ms",
     "db_connect_count", "db_connect_total_ms", "db_connect_max_ms",
     "db_acquire_other_ms",
-    "query_kind", "operation",
+    "query_kind", "operation", "failure_reason",
 }
 
 

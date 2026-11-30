@@ -9,11 +9,11 @@ from domains.search.service import PreparedSearchResult, SearchService
 from domains.search.topic_prep_stream import completed_summary
 
 
-def test_summary_is_available_only_after_complete_json_string_and_quality():
+def test_summary_is_available_after_complete_json_string():
     prefix = '{"quality":{"is_sufficient":true},"summary":"A \\"quoted\\" summary.'
     assert completed_summary(prefix) is None
     assert completed_summary(prefix + '","directions":[') == 'A "quoted" summary.'
-    assert completed_summary('{"quality":{"is_sufficient":false},"summary":"Draft"}') is None
+    assert completed_summary('{"quality":{"is_sufficient":false},"summary":"Draft"}') == 'Draft'
 
 
 @pytest.mark.asyncio
@@ -25,8 +25,6 @@ async def test_stream_emits_summary_before_validated_card(monkeypatch):
         return replace(build_rule_query_analysis(topic), search_required=False)
 
     payload = {
-        "quality": {"is_sufficient": True, "relevance": True,
-                    "freshness": True, "specificity": True},
         "summary": "면접에서 자기소개를 연습해요.",
         "directions": [
             {"direction": direction, "title": direction,
@@ -107,7 +105,11 @@ async def test_stream_passes_accepted_search_results_to_card_llm(monkeypatch):
             yield json.dumps(payload)
 
     monkeypatch.setattr(service, "_analyze_query", analyze)
-    monkeypatch.setattr(service, "_prepare_search_results", prepare)
+    async def search(analysis, language_context):
+        prepared = await prepare(topic, language_context=language_context, analysis=analysis)
+        return prepared.sources, None
+
+    monkeypatch.setattr(service, "_search_topic_prep_sources", search)
     monkeypatch.setattr(
         "domains.search.service.LLMProviderFactory.create_provider",
         lambda **_kwargs: Provider(),
@@ -149,5 +151,25 @@ async def test_stream_skips_summary_when_card_quality_is_insufficient(monkeypatc
     )
 
     events = [event async for event in service.prepare_topic_stream(topic)]
+    assert [name for name, _ in events] == ["summary_ready", "card_ready"]
+    assert events[1][1].ready is False
+    assert events[1][1].failure_reason == "CARD_INCOMPLETE"
+
+
+@pytest.mark.asyncio
+async def test_stream_reports_search_failure_without_card_generation(monkeypatch):
+    service = SearchService()
+    topic = "recent Dodgers result"
+
+    async def analyze(*_args, **_kwargs):
+        return build_rule_query_analysis(topic)
+
+    async def search(*_args, **_kwargs):
+        return [], "SEARCH_FAILED"
+
+    monkeypatch.setattr(service, "_analyze_query", analyze)
+    monkeypatch.setattr(service, "_search_topic_prep_sources", search)
+    events = [event async for event in service.prepare_topic_stream(topic)]
     assert [name for name, _ in events] == ["card_ready"]
     assert events[0][1].ready is False
+    assert events[0][1].failure_reason == "SEARCH_FAILED"

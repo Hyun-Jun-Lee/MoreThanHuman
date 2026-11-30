@@ -1,6 +1,6 @@
 # 운영 가이드
 
-> 최종 갱신: 2026-11-26 · 배포·주간 생성·복구 절차
+> 최종 갱신: 2026-11-30 · 배포·주간 생성·복구 절차
 
 ## 계정 삭제 처리
 
@@ -29,6 +29,19 @@
 보관 기간을 바꾸려면 `GUEST_RETENTION_DAYS`를 수정하고 API와 정리 작업에 같은 환경 파일을 사용해요. 수동 삭제 테스트에서는 정식 회원이 후보가 되지 않는지, 정확히 30일 경계의 게스트가 후보가 되는지, 활동 갱신 후 제외되는지 확인해요.
 
 [실행 및 CLI](../README.md) · [환경변수](ENVIRONMENT.md) · [API 계약](DSL.md)
+
+## 주제 준비 CLI
+
+앱·API 서버·인증·DB 없이 `SearchService.prepare_topic()`을 직접 반복 실행해요. `backend/`의 LLM·검색 설정이 필요하며, 각 반복은 실제 외부 검색·LLM 호출을 수행해요.
+
+```bash
+cd backend
+uv run python -m scripts.probe_topic_prep "최근 KBO 경기 결과" --runs 3 > topic-prep.json
+```
+
+기본 언어는 모국어 `ko`, 학습 언어 `en`, 피드백 언어 `ko`예요. `--native en --target ko --feedback en`처럼 바꿀 수 있어요. 지원되지 않는 언어쌍·2~200자 범위를 벗어나는 주제·1 미만 반복 수는 실행 전에 거절해요.
+
+표준 출력에는 `topic`, `language`, `runs`가 있는 JSON 객체 한 개를 써요. 각 실행은 `run`, `duration_ms`, 전체 `data`(`ready`, `failure_reason`, `card.summary`, `card.directions`, `card.sources` 포함)를 담아요. 예상 밖의 예외는 본문을 노출하지 않고 `error.code=UNEXPECTED_ERROR`와 예외 종류만 기록해요. 서버 진단 로그는 표준 오류로 보내므로 JSON 파일에 섞이지 않아요. 모든 실행이 `ready=true`면 종료 코드 0, 하나라도 `ready=false` 또는 예외면 1이에요.
 
 ## 배포 전 확인
 

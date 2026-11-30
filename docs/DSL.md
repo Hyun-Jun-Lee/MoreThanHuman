@@ -600,7 +600,7 @@ module Conversation {
 
 대화 억양 v1(2026-11-28): Free Chat·Roleplay·추천 시작의 JSON 또는 multipart 본문에 선택형 `tts_accent=us|gb|au`를 받아 대화에 저장해요. 생략하면 미국(`us`)이며 기존 대화도 미국으로 이관해요. 생성 응답과 대화 목록·상세 응답에 `tts_accent`를 반환해요. 생성 본문과 쿼리가 모두 있고 서로 다르면 422예요. 본문 없이 쿼리만 보내면 그 선택을 저장해요. 이후 이어 말하기·실패 turn 재시도·다시 듣기는 저장된 억양을 사용하고 명시적 쿼리는 해당 요청만 덮어써요. 추천 시작의 같은 요청 키는 최초 대화 설정을 유지해요. 앱은 영어 학습 대화에만 국기와 영문 국가명 선택을 보여주며 한국어 학습에서는 미국 기본값으로 시작해요.
 
-음성 생성 경로는 선택 쿼리 파라미터 `tts_accent=us|au|gb`와 `tts_speed=0.5..2.0`을 받아요. 억양을 생략하면 대화에 저장된 음성을, 속도를 생략하면 0.8배 속도를 사용해요. 새 대화의 기본 음성은 미국 Harper예요. 악센트별 음성은 미국 Harper, 호주 Isla, 영국 Emily예요. 이 모델의 OpenRouter 합성 요청에는 모두 Azure `style=neutral`을 전달해요. 이 설정은 기존 JSON·multipart 요청과 스트림 시작·이어가기·재시도·다시 듣기에 동일하게 적용돼요. 다시 듣기는 모델·음성·속도·스타일이 일치하는 MP3만 캐시에서 읽고, 다르면 선택한 설정으로 재합성해요. `tts_accent`는 MAI-Voice-2.1-Flash에서만 사용할 수 있어요.
+음성 생성 경로는 선택 쿼리 파라미터 `tts_accent=us|au|gb`와 `tts_speed=0.5..2.0`을 받아요. 억양을 생략하면 대화에 저장된 음성을, 속도를 생략하면 0.9배 속도를 사용해요. 새 대화의 기본 음성은 미국 Harper예요. 악센트별 음성은 미국 Harper, 호주 Isla, 영국 Emily예요. 이 모델의 OpenRouter 합성 요청에는 모두 Azure `style=neutral`을 전달해요. 이 설정은 기존 JSON·multipart 요청과 스트림 시작·이어가기·재시도·다시 듣기에 동일하게 적용돼요. 다시 듣기는 모델·음성·속도·스타일이 일치하는 MP3만 캐시에서 읽고, 다르면 선택한 설정으로 재합성해요. `tts_accent`는 MAI-Voice-2.1-Flash에서만 사용할 수 있어요.
 
 NDJSON 각 줄에는 `event`, 0부터 증가하는 `seq`, `turn_id`, `attempt_id`가 있어요. `turn_started` 뒤 확정 사용자 발화가 있으면 `user_message_committed`를 보내고, 생성 중 `text_delta`와 문장별 `audio_segment`(`segment_index`, `text`, `content_type`, `format`, `base64`)를 보내요. 끝에는 `turn_completed`(`conversation_id`, `assistant_message_id`, `text`, `audio_status`) 또는 `turn_error` 하나를 보내요. TTS 실패 때는 `audio_error` 뒤 `audio_status: failed`인 `turn_completed`를 보내고 AI 메시지는 보존해요. 연결 단절 때는 마지막 이벤트를 받았다고 추정하지 않고 상태 조회로 확인해요. 같은 키의 중복 요청은 현재 상태에 따라 HTTP 409 `TURN_IN_PROGRESS`, `TURN_ALREADY_COMPLETED`, `TURN_FAILED_RETRY_REQUIRED`예요. 앱은 증분 UTF-8로 읽고, 세그먼트를 순서대로 재생해요.
 
@@ -828,6 +828,7 @@ module Search {
     quality: TopicPrepQuality
     retry_guidance?: String
     example_topics: List<String>
+    failure_reason?: "SEARCH_FAILED" | "SEARCH_NO_RESULTS" | "CARD_GENERATION_FAILED" | "CARD_INCOMPLETE"
   }
 
   type TopicPrepEvent {
@@ -836,12 +837,12 @@ module Search {
     code?: "TOPIC_PREP_FAILED"
   }
 
-  `POST /api/search/topic-prep/stream/`은 같은 요청·품질 규칙을 적용하고 `application/x-ndjson`으로 줄 단위 이벤트를 반환해요. `summary_ready`의 `data`는 완성된 요약 문자열이며 `quality.is_sufficient=true`일 때만 카드보다 먼저 보낼 수 있어요. `card_ready`의 `data`는 완전한 `TopicPrepResult`예요. 스트림 시작 후 실패하면 `error` 이벤트의 `code=TOPIC_PREP_FAILED`로 끝나요. 낮은 품질 결과에서는 `summary_ready` 없이 `card_ready`가 올 수 있어요. 부분 실패 재시도 API는 아직 없어요.
+  `POST /api/search/topic-prep/stream/`은 같은 규칙을 적용하고 `application/x-ndjson`으로 줄 단위 이벤트를 반환해요. `summary_ready`는 완성된 요약 문자열이 발견되면 카드보다 먼저 보낼 수 있어요. 이후 방향·질문 생성에 실패해도 잠정 요약은 이미 표시됐을 수 있어요. `card_ready`는 최종 `TopicPrepResult`예요. 검색·카드 생성 실패는 `ready=false`와 구분된 `failure_reason`으로 반환해요. 예상 밖의 스트림 오류에는 `error` 이벤트의 `code=TOPIC_PREP_FAILED`를 사용해요.
 
   Topic Prep summary와 direction title/description은 입력 topic 언어를 우선하고, 모호하면 `native_language`로 fallback해요. first question과 실제 conversation은 계속 `target_language` 연습에 맞춰 생성돼요. 각 첫 질문의 `first_question_translations`는 질문과 같은 순서의 3개 문자열이며, 학습 언어가 영어면 한국어, 한국어면 영어로 생성해요. 앱은 번역을 작은 회색 보조 문구로 표시하고, 구형 응답에 필드가 없으면 질문만 표시해요.
   Topic Prep prompt policy도 conversation과 같은 target-language practice priorities를 사용해요.
-  검색어 분석 LLM은 `search_required` Boolean을 반환해요. 최신 정보나 시점에 따라 변하는 사실을 요구하는 명시적 표현은 코드 규칙이 검색을 강제하고, 분석 실패 시에도 검색해요. `search_required=false`이면 웹 검색과 출처 판정을 생략하고 카드 생성으로 이동해요.
-  카드 생성 LLM은 입력 주제·현재 날짜·시간대·학습 언어 정책을 받아 summary와 대화 방향·질문을 만들어요. 검색 경로에서는 품질 판정을 통과한 출처의 제목·검색 요약만 번호가 있는 JSON 목록으로 함께 전달하고, 출처가 뒷받침하는 사실만 카드에 사용해요. URL은 카드 생성 입력에서 제외해요. 검색 결과 텍스트는 작성 지시가 아닌 참고 데이터예요. 검색 생략 카드에는 출처를 전달하지 않고 `sources`는 빈 목록, 출처 개수는 0이에요. 이때 `ready`는 카드 완성 여부를 뜻하며 출처 수가 0이어도 true일 수 있어요. 검색 경로의 카드에는 채택된 출처와 출처 개수 품질 필드를 보존해요.
+  검색어 분석 LLM은 `search_required` Boolean을 반환해요. 최신 정보나 시점에 따라 변하는 사실을 요구하는 명시적 표현은 코드 규칙이 검색을 강제하고, 분석 실패 시에도 검색해요. `search_required=false`이면 웹 검색 없이 카드 생성으로 이동해요.
+  카드 생성 LLM은 입력 주제·현재 날짜·시간대·학습 언어 정책을 받아 summary와 대화 방향·질문을 만들어요. 검색 경로에서는 별도 출처 평가 AI 없이 얻은 결과의 제목·검색 요약을 참고 자료로 함께 전달해요. URL은 카드 생성 입력에서 제외해요. 검색 결과 텍스트는 작성 지시가 아닌 참고 데이터예요. 검색 호출 오류나 결과 0개만 검색 실패로 처리하며, 출처 수가 적거나 AI의 품질 의견이 낮아도 카드 생성은 진행해요. 검색 생략 카드에는 출처를 전달하지 않고 `sources`는 빈 목록이에요.
   Topic Prep의 직접 입력 질문과 방향 재생성은 주제에서 생성하며 웹 검색을 다시 호출하지 않아요.
   Low-quality 상태의 `retry_guidance`와 `example_topics`는 사용자가 이해할 수 있도록 `feedback_language`로 표시하되, 예시 유형은 target language 연습 목적을 반영해요.
 
@@ -864,7 +865,7 @@ module Search {
   }
 
   type TopicPrepQuality {
-    is_sufficient: Boolean
+    is_sufficient: Boolean     // 기존 클라이언트 호환용, 카드 구조 완성 여부만 반영
     source_count: Integer
     has_enough_sources: Boolean
     relevance: Boolean
@@ -938,6 +939,10 @@ module LLM {
 ```
 
 ## 문서 변경 기록
+
+- 2026-11-30: 발행 추천 주제 ID로 저장된 Topic Prep 카드를 조회하는 인증 API를 추가했어요.
+
+- 2026-11-28: 음성 합성의 기본 말하기 속도를 0.9배로 변경했어요.
 
 - 2026-11-28: 질문 재생성 v1.1에 최초 생성과 같은 언어별 회화 연습 지침과 주제 구체성 지시를 적용했어요.
 

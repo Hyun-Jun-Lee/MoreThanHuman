@@ -3,6 +3,7 @@ Search 도메인 모델 정의
 """
 from datetime import datetime
 from enum import Enum
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
@@ -124,7 +125,7 @@ class TopicPrepQuestionsResult(BaseModel):
 
 
 class TopicPrepQuality(BaseModel):
-    """검색 품질 판정"""
+    """준비 카드 상태예요. is_sufficient는 구조 완성도만 나타내요."""
 
     is_sufficient: bool
     source_count: int
@@ -168,6 +169,9 @@ class TopicPrepResult(BaseModel):
     quality: TopicPrepQuality
     retry_guidance: str | None = None
     example_topics: list[str] = Field(default_factory=list)
+    failure_reason: Literal[
+        "SEARCH_FAILED", "SEARCH_NO_RESULTS", "CARD_GENERATION_FAILED", "CARD_INCOMPLETE"
+    ] | None = None
 
 
 class CustomFocusQuestionsResult(BaseModel):

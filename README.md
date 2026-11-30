@@ -137,6 +137,8 @@ uv run python -m scripts.generate_weekly_topics --pair all
 
 로컬 대화 목록 API의 중앙값·p95를 반복 측정하려면 [API 로그 문서의 개발 계정 절차](docs/OBSERVABILITY.md#개발-계정으로-대화-목록-반복-측정)를 따라주세요.
 
+FreeChat 주제 준비 로직은 앱 없이 반복 실행할 수 있어요. `backend/`에서 `uv run python -m scripts.probe_topic_prep "최근 KBO 경기 결과" --runs 3`을 실행하면 실행별 요약·대화 방향·질문과 소요 시간을 JSON으로 출력해요. 언어 옵션과 출력·종료 코드 설명은 [주제 준비 CLI 운영 절차](docs/OPERATIONS.md#주제-준비-cli)를 참고해요.
+
 백엔드:
 
 ```bash

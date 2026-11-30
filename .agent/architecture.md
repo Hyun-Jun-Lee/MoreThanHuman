@@ -155,7 +155,7 @@ domains/{name}/
 
 대화 음성 스트림은 `stream_turns`·`stream_attempts`에 시도·오디오 상태를 기록해요. 주간 추천은 저장된 첫 질문을 합성하고, Free Chat·Roleplay 시작과 기존 대화의 `/turn/stream/`·`/message/stream/`은 LLM 토큰 reader, 문장 분리, 최대 2개씩 제한된 큐와 단일 TTS worker를 사용해요. 확정된 사용자 발화는 생성 전에 저장하고, 완성된 AI 답변만 저장해요. 연결 중 상태 변경은 독립 DB session에서 처리해요. 문장별 MP3는 호스트 bind mount의 staging 디렉터리에 쓰고 완료 후 원자적으로 공개해요. `conversation_audio_cache`는 manifest와 다중 워커 생성 lease를 보관해요. 다시 듣기는 파일 전체를 검사한 뒤 캐시를 재생하고, 누락·손상 시 저장된 텍스트에서 재생성해요. 30일 파일 만료는 운영 cron 작업이 실행하며 대화 삭제 시 파일도 제거해요. 앱은 Dio 증분 decoder·단일 재생 큐로 문장 오디오를 순서대로 재생하고, 완료된 assistant 메시지에 다시 듣기 버튼을 표시해요. 요청별 컨트롤러의 메모리에는 생성 텍스트를 누적하고, 재생 차례의 문장까지만 UI 상태에 공개해 타이핑해요. 첫 글자의 화면 프레임 이후 해당 음성을 재생하고, 앞 문장 재생 중에는 다음 문장을 숨겨요. 완료 이벤트도 대기 문장을 공개하지 않으며 TTS·재생 실패 때는 남은 텍스트를 공개해요. 서버 송출·앱 수신·첫 화면 프레임은 공통 trace ID와 델타 번호로 확인해요. 화면 이탈 때 요청과 큐를 취소해요.
 
-기본 TTS는 OpenRouter의 MAI-Voice-2.1-Flash, 미국 Harper 음성, 0.8배 속도예요. 이 모델의 합성 요청에는 Azure `style=neutral`을 전달해요. 모든 음성 생성 API는 요청별 `tts_accent`(us·au·gb)와 `tts_speed` 쿼리를 받고, 캐시는 모델·음성·속도·스타일을 검사한 뒤 다시 듣기에 재사용해요.
+기본 TTS는 OpenRouter의 MAI-Voice-2.1-Flash, 미국 Harper 음성, 0.9배 속도예요. 이 모델의 합성 요청에는 Azure `style=neutral`을 전달해요. 모든 음성 생성 API는 요청별 `tts_accent`(us·au·gb)와 `tts_speed` 쿼리를 받고, 캐시는 모델·음성·속도·스타일을 검사한 뒤 다시 듣기에 재사용해요.
 
 ### 인증
 
@@ -257,7 +257,7 @@ domains/{name}/
          → SearchResult { query, enhanced_query, ready, summary?, sources, quality, timestamp }
 ```
 
-Topic Prep은 검색이 필요한 주제에서 출처 품질 판정을 통과한 결과의 제목·검색 요약을 카드 생성 LLM에 참고 데이터로 전달해요. 검색이 필요 없는 주제는 출처 없이 카드의 완성도와 적합성을 판정해요. 두 경로 모두 카드 요약을 생성하고 대화 시작 시 `search_context`로 전달해요. 앱은 직접 입력하거나 수정한 주제에는 요약을 표시하고, Freechat 추천 주제를 그대로 선택한 경우에는 준비 중과 완료 후 요약 UI를 숨겨요.
+Topic Prep은 검색이 필요한 주제에서 ddgs 결과의 제목·검색 요약을 출처 평가 AI 없이 카드 생성 LLM에 참고 데이터로 전달해요. 검색 호출 오류·결과 없음과 카드 생성 오류·필수 내용 미완성만 `ready=false`로 반환하고 `failure_reason`으로 구분해요. 검색이 필요 없는 주제는 출처 없이 카드를 생성해요. 두 경로 모두 카드 요약을 대화 시작 시 `search_context`로 전달해요. 앱은 직접 입력하거나 수정한 주제에는 요약을 표시하고, Freechat 추천 주제를 그대로 선택한 경우에는 준비 중과 완료 후 요약 UI를 숨겨요.
 
 ### 웹 페이지
 
