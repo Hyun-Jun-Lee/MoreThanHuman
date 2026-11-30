@@ -5,6 +5,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test(
+    'recommended controller loads saved card by ID and reloads it',
+    () async {
+      final repository = _FakeRecommendedTopicPrepRepository();
+      final container = ProviderContainer(
+        overrides: [topicPrepRepositoryProvider.overrideWithValue(repository)],
+      );
+      addTearDown(container.dispose);
+
+      final first = await container.read(
+        recommendedTopicPrepControllerProvider('topic-1').future,
+      );
+      await container
+          .read(recommendedTopicPrepControllerProvider('topic-1').notifier)
+          .reload();
+
+      expect(first.ready, isTrue);
+      expect(repository.ids, ['topic-1', 'topic-1']);
+      expect(repository.topics, isEmpty);
+    },
+  );
+
   test('controller loads and reloads topic prep results', () async {
     final _FakeTopicPrepRepository repository = _FakeTopicPrepRepository();
     final ProviderContainer container = ProviderContainer(
@@ -51,6 +73,33 @@ void main() {
     await repository.events.close();
     expect((await pending).ready, isTrue);
   });
+}
+
+class _FakeRecommendedTopicPrepRepository extends _FakeTopicPrepRepository
+    implements RecommendedTopicPrepRepository {
+  final List<String> ids = <String>[];
+
+  @override
+  Future<TopicPrepResult> loadRecommendedTopic(String topicId) async {
+    ids.add(topicId);
+    return TopicPrepResult(
+      ready: true,
+      card: TopicPrepCard(
+        topic: 'Saved topic',
+        summary: 'Saved summary',
+        directions: <TopicPrepDirection>[
+          _direction(TopicPrepDirectionType.casualChat),
+          _direction(TopicPrepDirectionType.debate),
+          _direction(TopicPrepDirectionType.explanationPractice),
+        ],
+        sources: const <SearchSource>[],
+        quality: _quality,
+        timestamp: DateTime.utc(2026, 11, 30),
+      ),
+      quality: _quality,
+      exampleTopics: const <String>[],
+    );
+  }
 }
 
 class _FakeStreamingTopicPrepRepository extends _FakeTopicPrepRepository

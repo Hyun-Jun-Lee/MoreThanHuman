@@ -9,6 +9,34 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test(
+    'saved recommendation uses the authenticated topic ID endpoint',
+    () async {
+      final client = ApiClient.create(
+        tokenStorage: _MemoryTokenStorage('access-token'),
+        baseUrl: 'https://example.com/api/',
+      );
+      addTearDown(client.close);
+      final adapter = _TopicPrepHttpClientAdapter();
+      client.dio.httpClientAdapter = adapter;
+
+      final result = await ApiTopicPrepRepository(
+        client,
+      ).loadRecommendedTopic('topic-123');
+
+      expect(result.ready, isTrue);
+      expect(
+        adapter.lastRequest?.uri.path,
+        '/api/conversation-topics/weekly/topic-123/prep/',
+      );
+      expect(adapter.lastRequest?.method, 'GET');
+      expect(
+        adapter.lastRequest?.headers['Authorization'],
+        'Bearer access-token',
+      );
+    },
+  );
+
+  test(
     'question refresh sends context and parses only questions and translations',
     () async {
       final client = ApiClient.create(

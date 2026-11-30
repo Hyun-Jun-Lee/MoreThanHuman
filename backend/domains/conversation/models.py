@@ -3,7 +3,7 @@ Conversation 도메인 SQLAlchemy 모델 정의
 """
 from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, Column, Date, DateTime, Enum as SQLEnum, ForeignKey, Index, Integer, String, Text, UniqueConstraint, false, text
+from sqlalchemy import Boolean, CheckConstraint, Column, Date, DateTime, Enum as SQLEnum, ForeignKey, Index, Integer, JSON, String, Text, UniqueConstraint, false, text
 from sqlalchemy.orm import relationship
 
 from database import Base
@@ -115,6 +115,7 @@ class WeeklyTopicModel(Base):
     batch_id = Column(String(36), ForeignKey("weekly_topic_batches.id", ondelete="CASCADE"), nullable=False, index=True)
     text = Column(String(200), nullable=False)
     first_question = Column(String(300), nullable=True)
+    prep_card = Column(JSON(none_as_null=True), nullable=True)
     position = Column(Integer, nullable=False)
     archived_at = Column(DateTime, nullable=True)
     batch = relationship("WeeklyTopicBatchModel", back_populates="topics")

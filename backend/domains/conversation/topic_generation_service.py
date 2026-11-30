@@ -9,6 +9,7 @@ import httpx
 from config import get_model_for_provider
 from domains.conversation.models import WeeklyTopicBatchModel
 from domains.conversation.topic_repository import WeeklyTopicRepository
+from domains.conversation.topic_preparation import preparation_priorities, validate_prepared_card
 from domains.llm.factory import LLMProviderFactory
 from domains.llm.schemas import LLMMessage, LLMRequest
 
@@ -100,6 +101,84 @@ class WeeklyTopicGenerator:
         self.repository = repository
         self.http_client = http_client
 
+    async def prepare_card(self, text: str, first_question: str | None, native: str, target: str, provider=None) -> dict:
+        """신규 발행과 기존 주제 채우기에 같은 생성·검증 규칙을 적용해요."""
+        native_name, target_name = PAIR_NAMES[(native, target)]
+        provider = provider or LLMProviderFactory.create_provider(http_client=self.http_client)
+        request = LLMRequest(
+            model=get_model_for_provider(), max_tokens=2500, temperature=0.7,
+            messages=[
+                LLMMessage(role="system", content=(
+                    "Prepare one evergreen conversation topic for language practice. "
+                    "Return JSON only: {\"summary\":\"...\",\"directions\":[{\"direction\":\"CASUAL_CHAT\",\"title\":\"...\","
+                    "\"description\":\"...\",\"first_questions\":[\"...\",\"...\",\"...\"],"
+                    "\"first_question_translations\":[\"...\",\"...\",\"...\"]}, ...]}. "
+                    "Use exactly CASUAL_CHAT, DEBATE, EXPLANATION_PRACTICE once each. "
+                    "Write a short topic summary and each title and description in the native language, each of the nine distinct "
+                    "open-ended questions in the target language, and each matching translation in the native language. "
+                    f"Required field languages: summary={native_name}, title={native_name}, "
+                    f"description={native_name}, first_question_translations={native_name}, "
+                    f"first_questions={target_name}. Do not write native-language fields in {target_name}. "
+                    "Avoid current facts, medical or legal advice, politics, personal data, violence and sexual content. "
+                    + preparation_priorities(target)
+                )),
+                LLMMessage(role="user", content=(
+                    f"Native language: {native_name}. Target language: {target_name}. "
+                    f"Topic: {text}. Existing home opening question for context: {first_question or ''}."
+                )),
+            ],
+        )
+        for attempt in range(3):
+            if attempt:
+                request.messages.append(LLMMessage(role="user", content=(
+                    "Regenerate the entire JSON. The prior output failed validation. "
+                    f"Summary, titles, descriptions and translations must be {native_name}; "
+                    f"all nine distinct questions must be {target_name}. "
+                    "Use exactly three directions with three questions and translations each."
+                )))
+            try:
+                result = await provider.chat_completion(request)
+            except Exception as error:
+                raise TopicPublicationError("preparation_failed") from error
+            try:
+                return validate_prepared_card(parse_json_content(result.content), native, target)
+            except (ValueError, json.JSONDecodeError) as error:
+                if attempt == 2:
+                    raise TopicPublicationError("invalid_prepared_directions") from error
+        raise AssertionError("unreachable")
+
+    async def review_prepared(self, prepared: list[tuple[str, str | None, dict]], provider=None) -> None:
+        """방향·질문과 번역 전체가 승인될 때만 저장해요."""
+        provider = provider or LLMProviderFactory.create_provider(http_client=self.http_client)
+        request = LLMRequest(
+            model=get_model_for_provider(), max_tokens=350, temperature=0,
+            messages=[
+                LLMMessage(role="system", content=(
+                    "Review every topic, direction, question and translation for a language learning app. "
+                    "Reject sexual, discriminatory, political, news-dependent, medical or legal advice content, "
+                    "and explicit harm, gore or instructions for violence. Harmless fictional settings are allowed "
+                    "when the directions and questions stay nonviolent. "
+                    "Return only JSON: {\"approved_indices\":[0,1,...]}. "
+                    "Include only safe topic indices; do not rewrite them."
+                )),
+                LLMMessage(role="user", content=json.dumps([
+                    {"text": text, "first_question": question, "card": card}
+                    for text, question, card in prepared
+                ], ensure_ascii=False)),
+            ],
+        )
+        try:
+            reviewed = parse_json_content((await provider.chat_completion(request)).content)
+            approved = reviewed.get("approved_indices") if isinstance(reviewed, dict) else None
+            if (not isinstance(approved, list) or any(type(index) is not int for index in approved)
+                    or len(approved) != len(prepared)
+                    or set(approved) != set(range(len(prepared)))):
+                raise TopicPublicationError("unsafe_prepared_directions")
+        except TopicPublicationError:
+            raise
+        except Exception as error:
+            raise TopicPublicationError("preparation_review_failed") from error
+
     async def generate(self, native: str, target: str, *, week_start: str | None = None, republish: bool = False) -> dict:
         if (native, target) not in PAIR_NAMES:
             raise ValueError("unsupported language pair")
@@ -180,8 +259,13 @@ class WeeklyTopicGenerator:
                 "not_enough_topics_to_preserve_ids", approved_count=len(topics), required_count=active_count
             )
         topics = topics[:8]
+        prepared = []
+        for text, first_question in topics:
+            card = await self.prepare_card(text, first_question, native, target, provider)
+            prepared.append((text, first_question, card))
+        await self.review_prepared(prepared, provider)
         try:
-            published = self.repository.publish(native, target, slot, topics, republish=republish)
+            published = self.repository.publish(native, target, slot, prepared, republish=republish)
         except Exception as error:
             raise TopicPublicationError("publication_failed") from error
         return {"status": "republished" if existing else "published", "count": len(published), "week_start": slot}

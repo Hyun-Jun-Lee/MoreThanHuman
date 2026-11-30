@@ -61,3 +61,32 @@ final topicPrepControllerProvider =
     AsyncNotifierProvider.family<TopicPrepController, TopicPrepResult, String>(
       TopicPrepController.new,
     );
+
+class RecommendedTopicPrepController extends AsyncNotifier<TopicPrepResult> {
+  RecommendedTopicPrepController(this.topicId);
+
+  final String topicId;
+
+  @override
+  Future<TopicPrepResult> build() async {
+    final repository = ref.watch(topicPrepRepositoryProvider);
+    if (repository is! RecommendedTopicPrepRepository) {
+      throw const FormatException('Recommended topic prep is unavailable.');
+    }
+    return (repository as RecommendedTopicPrepRepository).loadRecommendedTopic(
+      topicId,
+    );
+  }
+
+  Future<void> reload() async {
+    state = const AsyncLoading<TopicPrepResult>();
+    state = await AsyncValue.guard(build);
+  }
+}
+
+final recommendedTopicPrepControllerProvider =
+    AsyncNotifierProvider.autoDispose.family<
+      RecommendedTopicPrepController,
+      TopicPrepResult,
+      String
+    >(RecommendedTopicPrepController.new);

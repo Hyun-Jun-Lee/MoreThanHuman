@@ -50,7 +50,7 @@ class AppCopy {
     return '${languageName(nativeCode)} -> ${languageName(targetCode)}';
   }
 
-  String get englishAccentLabel => 'Accent';
+  String get accentChoiceTitle => isKorean ? '억양을 골라 보세요' : 'Choose an accent';
 
   String get badgeTitle => isKorean ? '미확인 알림' : 'Unread notifications';
   String get badgeExplanation => isKorean
@@ -496,7 +496,7 @@ class AppCopy {
       isKorean ? '어떤 주제가 좋으세요?' : 'What would you like to talk about?';
   String get customFocusLabel =>
       isKorean ? '어떤 이야기를 나눌까요?' : 'What would you like to discuss?';
-  String get customFocusOpenLabel => isKorean ? '직접 입력' : 'Write your own';
+  String get directInputLabel => isKorean ? '직접 입력하기' : 'Write your own';
   String get customFocusPlaceholder =>
       isKorean ? '나누고 싶은 내용을 적어 주세요' : "Enter what you'd like to discuss";
   String get customFocusSubmitLabel => isKorean ? '질문 만들기' : 'Create questions';

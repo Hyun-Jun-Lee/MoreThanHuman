@@ -571,12 +571,13 @@ module Conversation {
 
 ### 주간 대화 추천 v2
 
-`20261003_0001` migration은 `weekly_topic_batches`, `weekly_topics`, `suggested_starts`를 추가해요. `20261004_0001` migration은 주제마다 학습 언어의 `first_question`을 저장해요. 기존 대화와 메시지는 변경하지 않아요. 운영자는 [운영 가이드](OPERATIONS.md#주간-대화-추천-운영)의 서버 CLI로 `ko→en`, `en→ko` 공통 묶음을 발행해요. 예약 worker는 없어요.
+`20261003_0001` migration은 `weekly_topic_batches`, `weekly_topics`, `suggested_starts`를 추가해요. `20261004_0001` migration은 주제마다 학습 언어의 `first_question`을 저장해요. `20261130_0001` migration은 nullable `prep_card` JSON을 추가해요. 신규 발행에는 모국어 요약·방향 3개와 방향별 학습 언어 질문·모국어 번역 3개를 검증해 함께 저장해요. 기존 활성 발행 주제는 별도 채우기 CLI가 주제 문구·ID를 유지하며 같은 형식으로 준비하고 기존 첫 질문을 카드의 첫 질문으로 교체해요. 기존 대화와 메시지는 변경하지 않아요. 운영자는 [운영 가이드](OPERATIONS.md#주간-대화-추천-운영)의 서버 CLI로 `ko→en`, `en→ko` 공통 묶음을 발행해요. 예약 worker는 없어요.
 
 | API | 계약 |
 |-----|------|
 | `GET /api/conversation-topics/weekly/` | Bearer 인증 필수. 현재 profile의 언어쌍의 전체 발행 주차에서 최대 8개를 고정 seed 없이 무작위 추출해 `{success:true,data:{week_start:null,topics:[{id,text}]}}`로 반환해요. 없으면 `topics:[]`예요. 중복 ID·보관 주제·첫 질문이 null 또는 공백인 주제는 제외해요. 기존 경로와 nullable `week_start` 필드는 호환성을 위해 유지해요. |
-| `POST /api/conversations/start/free-chat/suggested/` | `StartSuggestedFreeChatRequest`를 받아 `SuggestedFreeChatResponse`를 성공 envelope에 담아요. 주제의 발행·보관·언어쌍·첫 질문과 대화 슬롯을 확인하고 저장된 첫 질문이 AI 메시지 하나인 `FREE_CHAT`을 만들어요. 사용자 첫 메시지와 문법 작업은 없고 사용자 발화 수는 0이에요. |
+| `GET /api/conversation-topics/weekly/{topic_id}/prep/` | Bearer 인증과 현재 AI 처리 동의가 필요해요. profile 언어쌍의 활성 주제에 저장된 준비 카드를 `TopicPrepResult`와 같은 `data` 형태로 반환해요. `ready=true`, `search_required=false`, `sources=[]`, `quality.is_sufficient=true`이며 검색·LLM 호출은 없어요. 다른 언어쌍·보관·미준비 주제는 404예요. |
+| `POST /api/conversations/start/free-chat/suggested/` | `StartSuggestedFreeChatRequest`를 받아 `SuggestedFreeChatResponse`를 성공 envelope에 담아요. 주제의 발행·보관·언어쌍·첫 질문과 대화 슬롯을 확인하고, 준비된 질문 9개 중 무작위 하나를 첫 AI 메시지로 저장한 `FREE_CHAT`을 만들어요. 기존 주제는 저장된 `first_question`을 사용해요. 사용자 첫 메시지와 문법 작업은 없고 사용자 발화 수는 0이에요. |
 
 같은 사용자·`start_request_id`의 완료된 요청은 같은 대화와 AI 메시지를 반환해요. 처리 중 중복 요청은 HTTP 409 `START_IN_PROGRESS`, 슬롯이 가득 차면 HTTP 409 `CONVERSATION_SLOTS_FULL`이에요. 없는 주제, 보관 주제, 다른 언어쌍 주제, 첫 질문이 없는 구형 주제는 404예요. 저장이 실패하면 예약을 지우고 대화를 만들지 않아 같은 ID로 재시도할 수 있어요. 첫 AI 질문이 저장된 후 TTS만 실패하면 대화를 유지하고 `audio_error`를 반환해요. `X-Request-ID`는 별도의 진단 헤더이며 이 멱등성 키를 대신하지 않아요.
 
@@ -586,7 +587,7 @@ module Conversation {
 
 | API | 계약 |
 |-----|------|
-| `POST /api/conversations/start/free-chat/suggested/stream/` | Bearer 인증. 기존 `topic_id`, `start_request_id` JSON과 같은 UUID의 `Idempotency-Key` 헤더 필수. 기존 추천 시작의 슬롯·주제 검사를 재사용하고 저장된 첫 질문을 합성해 `application/x-ndjson; charset=utf-8`, `Cache-Control: no-store`, `X-Accel-Buffering: no`로 반환해요. 기존 JSON 요청이 같은 ID로 완료됐다면 대화와 메시지를 재사용해요. |
+| `POST /api/conversations/start/free-chat/suggested/stream/` | Bearer 인증. 기존 `topic_id`, `start_request_id` JSON과 같은 UUID의 `Idempotency-Key` 헤더 필수. 기존 추천 시작의 슬롯·주제 검사를 재사용하고 선택·저장된 첫 질문을 합성해 `application/x-ndjson; charset=utf-8`, `Cache-Control: no-store`, `X-Accel-Buffering: no`로 반환해요. 기존 JSON 요청이 같은 ID로 완료됐다면 대화와 메시지를 재사용해요. |
 | `POST /api/conversations/start/free-chat/stream/` | 기존 Free Chat 텍스트 JSON 또는 음성 multipart로 시작해요. STT로 확정된 사용자 발화를 먼저 저장하고 AI 응답을 문장별로 생성·합성해요. |
 | `POST /api/conversations/start/roleplay/stream/` | 기존 역할·상황 JSON으로 첫 인사를 생성해요. 완료 전에는 빈 대화를 만들지 않아요. |
 | `POST /api/conversations/{id}/turn/stream/` | 기존 텍스트 JSON 또는 음성 multipart로 이어 말해요. 확정 사용자 발화는 생성 실패 후에도 남아요. |
@@ -606,7 +607,7 @@ NDJSON 각 줄에는 `event`, 0부터 증가하는 `seq`, `turn_id`, `attempt_id
 새 모바일 앱은 위 대화 흐름의 스트림 경로를 사용해요. 기존 JSON 경로는 유지돼요. `GET /api/conversations/{id}/messages/`의 완료된 스트림 assistant 메시지에는 `audio_available: true`가 포함돼요. 이 값은 재생 경로가 있다는 뜻이며 현재 파일 존재 여부는 뜻하지 않아요. TTS 조각을 정상 전달한 뒤 캐시 기록만 실패하면 음성은 완료로 유지하고 서버에 오류를 기록해요. 다음 재생 요청이 저장된 텍스트로 음성을 다시 생성해요. 실패한 AI 답변은 사용자가 재시도 버튼을 누를 때만 다시 생성하고, 음성 생성·재생 자체가 실패하면 앱에 오류와 다시 시도를 표시해요. 실기기·프록시·동시 부하 검증 항목은 [Voice Streaming 계약](../.agent/_contracts/VOICE_STREAMING.md#active-전-확인)을 따라요.
 이전 turn이 미해결이면 새 발화는 409 `PREVIOUS_TURN_UNRESOLVED`예요. 앱은 `GET /api/conversations/{id}/turns/`에서 이전 turn을 찾아 상태 확인·수동 재시도를 제공하고, 거절된 새 발화를 저장된 메시지로 취급하지 않아요.
 
-홈은 발행된 주제가 있으면 최근 대화 로딩 상태와 저장된 대화 수에 관계없이 추천 주제를 보여줘요. 이전 주의 발행 주제도 보관되지 않았다면 시작할 수 있어요. 탭 시 검색·사실 확인·Topic Prep은 실행하지 않아요.
+홈은 발행된 주제가 있으면 최근 대화 로딩 상태와 저장된 대화 수에 관계없이 추천 주제를 보여줘요. 이전 주의 발행 주제도 보관되지 않았다면 시작할 수 있어요. 탭 시 검색·사실 확인·Topic Prep은 실행하지 않아요. 준비 방향이 있는 주제는 저장된 9개 질문 중 하나를 무작위로 첫 AI 메시지에 사용해요. 같은 시작 요청 ID의 재시도는 같은 메시지를 반환하고, 준비 방향이 없는 기존 주제는 저장된 `first_question`을 사용해요.
 
 ### 대화창 슬롯과 소비성 대화권 v3 (2026-11-25)
 

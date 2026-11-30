@@ -340,6 +340,7 @@ class TopicPrepResult {
     this.language = LearningLanguageContext.defaultContext,
     this.card,
     this.retryGuidance,
+    this.failureReason,
   });
 
   factory TopicPrepResult.fromJson(Object? json) {
@@ -348,9 +349,11 @@ class TopicPrepResult {
     }
     final Object? ready = json['ready'];
     final Object? retryGuidance = json['retry_guidance'];
+    final Object? failureReason = json['failure_reason'];
     final Object? exampleTopics = json['example_topics'];
     if (ready is! bool ||
         (retryGuidance != null && retryGuidance is! String) ||
+        (failureReason != null && failureReason is! String) ||
         exampleTopics is! List ||
         exampleTopics.any((Object? topic) => topic is! String)) {
       throw const FormatException('Topic prep result payload is invalid.');
@@ -367,6 +370,7 @@ class TopicPrepResult {
       quality: TopicPrepQuality.fromJson(json['quality']),
       language: LearningLanguageContext.fromJson(json['language']),
       retryGuidance: retryGuidance as String?,
+      failureReason: failureReason as String?,
       exampleTopics: exampleTopics.cast<String>().toList(growable: false),
     );
   }
@@ -376,5 +380,6 @@ class TopicPrepResult {
   final TopicPrepCard? card;
   final TopicPrepQuality quality;
   final String? retryGuidance;
+  final String? failureReason;
   final List<String> exampleTopics;
 }

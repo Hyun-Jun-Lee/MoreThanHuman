@@ -151,6 +151,7 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
         builder: (context, state) {
           return TopicInputScreen(
             initialTopic: state.uri.queryParameters['topic'],
+            initialAccent: state.uri.queryParameters['accent'] ?? 'us',
           );
         },
       ),
@@ -159,12 +160,16 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
         builder: (context, state) {
           final String? topic = state.uri.queryParameters['topic'];
           if (topic == null || topic.trim().isEmpty) {
-            return const TopicInputScreen();
+            return TopicInputScreen(
+              initialAccent: state.uri.queryParameters['accent'] ?? 'us',
+            );
           }
           return TopicPrepScreen(
             initialTopic: topic,
+            initialAccent: state.uri.queryParameters['accent'] ?? 'us',
             isRecommendedTopic:
                 state.uri.queryParameters['recommended'] == 'true',
+            recommendedTopicId: state.uri.queryParameters['recommended_id'],
           );
         },
       ),

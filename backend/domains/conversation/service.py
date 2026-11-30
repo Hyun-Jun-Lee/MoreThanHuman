@@ -4,6 +4,7 @@ Conversation Service Layer
 """
 import logging
 import json
+import secrets
 from collections.abc import AsyncIterator
 from uuid import uuid4
 
@@ -107,7 +108,12 @@ class ConversationService:
                 response=message.content,
             )
         try:
-            first_question = topic.first_question
+            questions = [
+                question
+                for direction in (topic.prep_card or {}).get("directions", [])
+                for question in direction.get("first_questions", [])
+            ]
+            first_question = secrets.choice(questions) if len(questions) == 9 else topic.first_question
             conversation = ConversationModel(
                 tts_accent=tts_accent,
                 id=str(uuid4()), user_id=user_id, title=topic.text[:200],

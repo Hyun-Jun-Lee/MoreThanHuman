@@ -4,6 +4,10 @@ abstract interface class TopicPrepRepository {
   Future<TopicPrepResult> prepareTopic(String topic);
 }
 
+abstract interface class RecommendedTopicPrepRepository {
+  Future<TopicPrepResult> loadRecommendedTopic(String topicId);
+}
+
 abstract interface class TopicPrepQuestionsRepository {
   Future<TopicPrepQuestions> regenerateQuestions({
     required String topic,

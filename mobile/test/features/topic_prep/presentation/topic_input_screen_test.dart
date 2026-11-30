@@ -1,5 +1,6 @@
 import 'package:curitalk/app/router/app_router.dart';
 import 'package:curitalk/app/theme/app_theme.dart';
+import 'package:curitalk/app/theme/tokens/tokens.dart';
 import 'package:curitalk/features/home/application/weekly_topics_controller.dart';
 import 'package:curitalk/features/home/domain/weekly_topic.dart';
 import 'package:curitalk/features/topic_prep/topic_prep.dart';
@@ -10,6 +11,37 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 void main() {
+  testWidgets('chooses accent before a FreeChat topic and carries it forward', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_routerApp(locale: const Locale('ko')));
+    await tester.pumpAndSettle();
+
+    final accentTitle = find.text('억양을 골라 보세요');
+    expect(accentTitle, findsOneWidget);
+    final heading = tester.widget<Text>(accentTitle);
+    expect(heading.style?.fontSize, AppTypography.headlineLg.fontSize);
+    expect(heading.style?.fontFamily, AppTypography.headlineLg.fontFamily);
+    expect(heading.style?.fontWeight, AppTypography.headlineLg.fontWeight);
+    expect(heading.textAlign, TextAlign.center);
+    expect(find.byKey(const ValueKey('accent-selected-us')), findsOneWidget);
+    await tester.tap(find.text('United Kingdom'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('accent-selected-gb')), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text(_topics.first),
+      80,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text(_topics.first));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('대화하기'));
+    await tester.pumpAndSettle();
+    expect(find.text('Accent gb'), findsOneWidget);
+    expect(find.text('Recommended id topic-0'), findsOneWidget);
+  });
+
   testWidgets('topic placeholder is vertically centered in its card', (
     WidgetTester tester,
   ) async {
@@ -18,6 +50,12 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(_routerApp(locale: const Locale('ko')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey<String>('topic-input-card')),
+      findsNothing,
+    );
+    await tester.tap(find.text('직접 입력하기'));
     await tester.pumpAndSettle();
 
     final Finder card = find.byKey(const ValueKey<String>('topic-input-card'));
@@ -39,6 +77,9 @@ void main() {
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(_routerApp());
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.text('Write your own'));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.bySemanticsLabel('Conversation topic'), 'A');
@@ -87,12 +128,7 @@ void main() {
           .color,
       const Color(0xFFF6F4EB),
     );
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, 600));
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<TextField>(find.byType(TextField)).controller?.text,
-      'A city designed for night owls',
-    );
+    expect(find.byType(TextField), findsNothing);
     await tester.drag(find.byType(Scrollable).first, const Offset(0, 600));
     await tester.pumpAndSettle();
     await tester.tap(find.text('TALK'));
@@ -116,12 +152,7 @@ void main() {
     await tester.ensureVisible(starterCard);
     await tester.tap(starterCard);
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, 600));
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<TextField>(find.byType(TextField)).controller?.text,
-      '일주일 동안 인터넷 없이 살아보기',
-    );
+    expect(find.byType(TextField), findsNothing);
 
     await tester.tap(find.text('TALK'));
     await tester.pumpAndSettle();
@@ -131,12 +162,20 @@ void main() {
   testWidgets(
     'uses Korean system UI copy without changing recommended topics',
     (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(402, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(_routerApp(locale: const Locale('ko')));
 
       await tester.pumpAndSettle();
       expect(find.text('오늘은 어떤 이야기를 나눠볼까요?'), findsOneWidget);
       expect(find.text('FreeChat'), findsOneWidget);
-      expect(find.text('하고 싶은 이야기로 대화해봐요'), findsOneWidget);
+      expect(find.text('직접 입력하기'), findsOneWidget);
+      expect(find.text('하고 싶은 이야기로 대화해봐요'), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+      await tester.tap(find.text('직접 입력하기'));
+      await tester.pumpAndSettle();
       expect(find.text('나누고 싶은 주제는 무엇인가요?'), findsNothing);
       final Text title = tester.widget<Text>(find.text('오늘은 어떤 이야기를 나눠볼까요?'));
       expect(title.maxLines, 1);
@@ -157,7 +196,7 @@ void main() {
       expect(
         tester.getTopLeft(examplesLabel).dy -
             tester.getBottomLeft(inputCard).dy,
-        56,
+        closeTo(56, 0.01),
       );
       expect(tester.widget<Text>(examplesLabel).textAlign, TextAlign.center);
       expect(
@@ -184,9 +223,15 @@ void main() {
   testWidgets('shows at most six recommendations and keeps them while typing', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(402, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       _routerApp(topics: [..._topics, 'Seventh topic', 'Eighth topic']),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Write your own'));
     await tester.pumpAndSettle();
     for (var i = 0; i < 6; i++) {
       expect(find.byKey(ValueKey('topic-example-topic-$i')), findsOneWidget);
@@ -210,6 +255,38 @@ void main() {
     expect(find.byKey(const ValueKey('topic-example-topic-2')), findsNothing);
   });
 
+  testWidgets('selecting a suggestion closes an open manual input', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_routerApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Write your own'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'My own topic');
+    await tester.pump();
+    await tester.scrollUntilVisible(
+      find.text(_topics.first),
+      80,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text(_topics.first));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('topic-input-card')), findsNothing);
+    expect(find.byType(TextField), findsNothing);
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is Semantics && widget.properties.selected == true,
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('TALK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Prepared ${_topics.first}'), findsOneWidget);
+    expect(find.text('Recommended topic'), findsOneWidget);
+  });
+
   testWidgets(
     'focusing a recommendation clears it but preserves later manual input',
     (tester) async {
@@ -217,6 +294,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(_topics.first));
       await tester.pump();
+      expect(find.byType(TextField), findsNothing);
+      await tester.tap(find.text('Write your own'));
+      await tester.pumpAndSettle();
       final input = find.byType(TextField);
       await tester.tap(input);
       await tester.pump();
@@ -225,12 +305,6 @@ void main() {
       expect(
         tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
         isNull,
-      );
-      expect(
-        find.byWidgetPredicate(
-          (widget) => widget is Semantics && widget.properties.selected == true,
-        ),
-        findsNothing,
       );
       await tester.enterText(find.byType(TextField), 'My revised topic');
       await tester.pump();
@@ -246,6 +320,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Prepared My revised topic'), findsOneWidget);
       expect(find.text('Recommended topic'), findsNothing);
+      expect(find.textContaining('Recommended id'), findsNothing);
     },
   );
 
@@ -255,6 +330,9 @@ void main() {
     await tester.pumpWidget(_routerApp(topics: const []));
     await tester.pumpAndSettle();
     expect(find.text('Pick a topic'), findsNothing);
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.text('Write your own'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'My own topic');
     await tester.pump();
     await tester.tap(find.text('TALK'));
@@ -262,15 +340,30 @@ void main() {
     expect(find.text('Prepared My own topic'), findsOneWidget);
     expect(find.text('Recommended topic'), findsNothing);
   });
+
+  testWidgets('opens a topic passed back from preparation', (tester) async {
+    await tester.pumpWidget(_routerApp(initialTopic: 'My saved topic'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('topic-input-card')), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller?.text,
+      'My saved topic',
+    );
+  });
 }
 
-Widget _routerApp({List<String> topics = _topics, Locale? locale}) {
+Widget _routerApp({
+  List<String> topics = _topics,
+  Locale? locale,
+  String? initialTopic,
+}) {
   final GoRouter router = GoRouter(
     initialLocation: AppRoute.topicInput,
     routes: <RouteBase>[
       GoRoute(
         path: AppRoute.topicInput,
-        builder: (_, _) => const TopicInputScreen(),
+        builder: (_, _) => TopicInputScreen(initialTopic: initialTopic),
       ),
       GoRoute(
         path: AppRoute.topicPrep,
@@ -279,8 +372,13 @@ Widget _routerApp({List<String> topics = _topics, Locale? locale}) {
             body: Column(
               children: [
                 Text('Prepared ${state.uri.queryParameters['topic']}'),
+                Text('Accent ${state.uri.queryParameters['accent']}'),
                 if (state.uri.queryParameters['recommended'] == 'true')
                   const Text('Recommended topic'),
+                if (state.uri.queryParameters['recommended_id'] != null)
+                  Text(
+                    'Recommended id ${state.uri.queryParameters['recommended_id']}',
+                  ),
               ],
             ),
           );

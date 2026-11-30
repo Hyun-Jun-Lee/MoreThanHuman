@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 class ApiTopicPrepRepository
     implements
         TopicPrepRepository,
+        RecommendedTopicPrepRepository,
         TopicPrepStreamRepository,
         TopicPrepQuestionsRepository,
         TopicPrepCustomFocusRepository {
@@ -100,6 +101,15 @@ class ApiTopicPrepRepository
           data: <String, String>{'topic': topic},
           decodeData: TopicPrepResult.fromJson,
         );
+    return response.data;
+  }
+
+  @override
+  Future<TopicPrepResult> loadRecommendedTopic(String topicId) async {
+    final response = await apiClient.get<TopicPrepResult>(
+      'conversation-topics/weekly/${Uri.encodeComponent(topicId)}/prep/',
+      decodeData: TopicPrepResult.fromJson,
+    );
     return response.data;
   }
 

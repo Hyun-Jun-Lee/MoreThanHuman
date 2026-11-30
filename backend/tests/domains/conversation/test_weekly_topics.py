@@ -137,6 +137,35 @@ async def test_suggested_start_is_ai_first_and_idempotent(db, monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_suggested_start_selects_one_of_nine_published_questions(db, monkeypatch):
+    user_id = str(uuid4())
+    db.add(ProfileModel(id=user_id, email=f"{user_id}@example.com", name="Learner"))
+    db.commit()
+    topic = WeeklyTopicRepository(db).publish("ko", "en", "2026-09-28", _items("주제"))[0]
+    topic.prep_card = {"summary": "주제 요약", "directions": [
+        {"direction": direction, "first_questions": [f"Question {index}-{number}?" for number in range(3)]}
+        for index, direction in enumerate(("CASUAL_CHAT", "DEBATE", "EXPLANATION_PRACTICE"))
+    ]}
+    db.commit()
+    chosen = []
+
+    def select(questions):
+        assert len(questions) == 9
+        selected = questions[-1]
+        chosen.append(selected)
+        return selected
+
+    monkeypatch.setattr("domains.conversation.service.secrets.choice", select)
+    service = ConversationService(ConversationRepository(db))
+    request_id = str(uuid4())
+    first = await service.start_suggested_free_chat(topic.id, request_id, user_id, LearningLanguageContext())
+    repeated = await service.start_suggested_free_chat(topic.id, request_id, user_id, LearningLanguageContext())
+    assert first.response == "Question 2-2?"
+    assert repeated.response == first.response
+    assert chosen == ["Question 2-2?"]
+
+
+@pytest.mark.asyncio
 async def test_archived_or_unprepared_topic_cannot_start(db):
     user_id = str(uuid4())
     db.add(ProfileModel(id=user_id, email=f"{user_id}@example.com", name="Learner"))
@@ -243,3 +272,50 @@ def test_api_lists_pair_topics_and_starts_ai_first(db, monkeypatch):
         json={"topic_id": own[0].id, "start_request_id": request_id},
     )
     assert repeated.json()["data"]["conversation_id"] == data["conversation_id"]
+
+
+def test_prepared_topic_api_returns_saved_card_for_current_pair_only(db):
+    from database import get_db
+    from domains.conversation import topic_router
+
+    profile = ProfileModel(id=str(uuid4()), email="prepared@example.com", name="Learner")
+    db.add(profile)
+    db.commit()
+    repository = WeeklyTopicRepository(db)
+    topic = repository.publish("ko", "en", "2026-09-28", _items("주제"))[0]
+    topic.prep_card = {
+        "summary": "일상 경험을 함께 이야기해요",
+        "directions": [
+            {
+                "direction": direction,
+                "title": f"대화 방향 {index}",
+                "description": f"일상 경험을 나누는 방향 {index}",
+                "first_questions": [f"What did you enjoy about activity {index} on day {number}?" for number in range(3)],
+                "first_question_translations": [f"활동 {index}의 {number}번째 날에 무엇이 좋았나요?" for number in range(3)],
+            }
+            for index, direction in enumerate(("CASUAL_CHAT", "DEBATE", "EXPLANATION_PRACTICE"))
+        ],
+    }
+    other_pair = repository.publish("en", "ko", "2026-09-28", _items("Other"))[0]
+    no_card = repository.publish("ko", "en", "2026-10-05", _items("새 주제"))[0]
+    db.commit()
+
+    app = FastAPI()
+    app.include_router(topic_router.router)
+    app.dependency_overrides[topic_router.get_current_ai_profile] = lambda: profile
+    app.dependency_overrides[get_db] = lambda: db
+    client = TestClient(app)
+    response = client.get(f"/api/conversation-topics/weekly/{topic.id}/prep/")
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["ready"] is True
+    assert data["search_required"] is False
+    assert data["card"]["summary"] == topic.prep_card["summary"]
+    assert len(data["card"]["directions"]) == 3
+    assert all(len(direction["first_questions"]) == 3 for direction in data["card"]["directions"])
+    assert data["card"]["sources"] == []
+    assert data["language"]["target_language"] == "en"
+    assert client.get(f"/api/conversation-topics/weekly/{other_pair.id}/prep/").status_code == 404
+    assert client.get(f"/api/conversation-topics/weekly/{no_card.id}/prep/").status_code == 404
+    repository.archive(topic.id)
+    assert client.get(f"/api/conversation-topics/weekly/{topic.id}/prep/").status_code == 404

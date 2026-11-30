@@ -34,12 +34,13 @@ class AccentSelector extends StatelessWidget {
             key: const ValueKey('accent-heading'),
             constraints: BoxConstraints(minHeight: sectionHeading ? 48 : 0),
             child: Align(
-              alignment: Alignment.centerLeft,
+              alignment: Alignment.center,
               child: Text(
-                AppCopy.of(context).englishAccentLabel,
+                AppCopy.of(context).accentChoiceTitle,
                 style: sectionHeading
-                    ? AppTypography.label.copyWith(color: colors.onSurface)
+                    ? AppTypography.headlineLg.copyWith(color: colors.onSurface)
                     : Theme.of(context).textTheme.labelMedium,
+                textAlign: TextAlign.center,
               ),
             ),
           ),

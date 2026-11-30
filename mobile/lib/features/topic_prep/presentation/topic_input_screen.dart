@@ -2,8 +2,11 @@ import 'package:curitalk/app/router/app_router.dart';
 import 'package:curitalk/app/theme/tokens/tokens.dart';
 import 'package:curitalk/core/copy/copy.dart';
 import 'package:curitalk/core/widgets/widgets.dart';
+import 'package:curitalk/features/auth/auth.dart';
+import 'package:curitalk/features/conversation/presentation/widgets/accent_selector.dart';
 import 'package:curitalk/features/home/application/weekly_topics_controller.dart';
 import 'package:curitalk/features/home/domain/weekly_topic.dart';
+import 'package:curitalk/features/language/language.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,9 +18,14 @@ final topicInputTopicsProvider =
     );
 
 class TopicInputScreen extends ConsumerStatefulWidget {
-  const TopicInputScreen({this.initialTopic, super.key});
+  const TopicInputScreen({
+    this.initialTopic,
+    this.initialAccent = 'us',
+    super.key,
+  });
 
   final String? initialTopic;
+  final String initialAccent;
 
   @override
   ConsumerState<TopicInputScreen> createState() => _TopicInputScreenState();
@@ -29,11 +37,18 @@ class _TopicInputScreenState extends ConsumerState<TopicInputScreen> {
   String? _errorText;
   String? _selectedExample;
   String? _recommendedTopic;
+  String? _recommendedTopicId;
+  bool _isManualInputOpen = false;
+  late String _ttsAccent;
 
   @override
   void initState() {
     super.initState();
     _controller = TextEditingController(text: widget.initialTopic ?? '');
+    _ttsAccent = const {'us', 'gb', 'au'}.contains(widget.initialAccent)
+        ? widget.initialAccent
+        : 'us';
+    _isManualInputOpen = _controller.text.isNotEmpty;
     _focusNode = FocusNode();
     _controller.addListener(_handleTextChanged);
     _focusNode.addListener(_handleFocusChanged);
@@ -44,6 +59,7 @@ class _TopicInputScreenState extends ConsumerState<TopicInputScreen> {
       _selectedExample = null;
       if (_controller.text.trim() != _recommendedTopic) {
         _recommendedTopic = null;
+        _recommendedTopicId = null;
       }
       _errorText = null;
     });
@@ -68,6 +84,15 @@ class _TopicInputScreenState extends ConsumerState<TopicInputScreen> {
   @override
   Widget build(BuildContext context) {
     final AppCopy copy = AppCopy.of(context);
+    final bool showAccent =
+        (ref
+                .watch(authControllerProvider)
+                .value
+                ?.user
+                ?.language
+                .targetLanguage ??
+            LearningLanguageContext.defaultContext.targetLanguage) ==
+        LearningLanguageCode.en;
     final List<WeeklyTopic> examples =
         ref.watch(topicInputTopicsProvider).value?.topics.take(6).toList() ??
         const <WeeklyTopic>[];
@@ -89,7 +114,15 @@ class _TopicInputScreenState extends ConsumerState<TopicInputScreen> {
       body: ListView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         children: <Widget>[
-          const SizedBox(height: AppSpacing.lg),
+          if (showAccent) ...<Widget>[
+            AccentSelector(
+              sectionHeading: true,
+              value: _ttsAccent,
+              onChanged: (value) => setState(() => _ttsAccent = value),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+          ] else
+            const SizedBox(height: AppSpacing.lg),
           FittedBox(
             alignment: Alignment.centerLeft,
             fit: BoxFit.scaleDown,
@@ -103,42 +136,57 @@ class _TopicInputScreenState extends ConsumerState<TopicInputScreen> {
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
-          Container(
-            key: const ValueKey<String>('topic-input-card'),
-            height: 80,
-            alignment: Alignment.center,
-            padding: const EdgeInsets.all(AppSpacing.sm),
-            decoration: BoxDecoration(
-              color: AppPalette.blockCream,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(
-                color: _focusNode.hasFocus ? Colors.black : Colors.transparent,
-                width: _focusNode.hasFocus ? 2 : 1,
+          OutlinedButton.icon(
+            onPressed: () {
+              setState(() => _isManualInputOpen = true);
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) _focusNode.requestFocus();
+              });
+            },
+            icon: const Icon(Icons.edit_note_rounded),
+            label: Text(copy.directInputLabel),
+          ),
+          if (_isManualInputOpen) ...<Widget>[
+            const SizedBox(height: AppSpacing.md),
+            Container(
+              key: const ValueKey<String>('topic-input-card'),
+              height: 80,
+              alignment: Alignment.center,
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              decoration: BoxDecoration(
+                color: AppPalette.blockCream,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(
+                  color: _focusNode.hasFocus
+                      ? Colors.black
+                      : Colors.transparent,
+                  width: _focusNode.hasFocus ? 2 : 1,
+                ),
               ),
-            ),
-            child: Semantics(
-              textField: true,
-              label: copy.conversationTopicLabel,
-              child: TextField(
-                controller: _controller,
-                focusNode: _focusNode,
-                textAlign: TextAlign.center,
-                textAlignVertical: TextAlignVertical.center,
-                expands: true,
-                maxLines: null,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => _prepare(),
-                decoration: InputDecoration(
-                  hintText: copy.topicInputHint,
-                  filled: false,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  contentPadding: EdgeInsets.zero,
+              child: Semantics(
+                textField: true,
+                label: copy.conversationTopicLabel,
+                child: TextField(
+                  controller: _controller,
+                  focusNode: _focusNode,
+                  textAlign: TextAlign.center,
+                  textAlignVertical: TextAlignVertical.center,
+                  expands: true,
+                  maxLines: null,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _prepare(),
+                  decoration: InputDecoration(
+                    hintText: copy.topicInputHint,
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    contentPadding: EdgeInsets.zero,
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
           if (_errorText != null) ...<Widget>[
             const SizedBox(height: AppSpacing.xs),
             Text(
@@ -170,6 +218,8 @@ class _TopicInputScreenState extends ConsumerState<TopicInputScreen> {
                             setState(() {
                               _selectedExample = example;
                               _recommendedTopic = example;
+                              _recommendedTopicId = topic.id;
+                              _isManualInputOpen = false;
                               _errorText = null;
                             });
                           },
@@ -229,7 +279,10 @@ class _TopicInputScreenState extends ConsumerState<TopicInputScreen> {
         path: AppRoute.topicPrep,
         queryParameters: {
           'topic': topic,
+          'accent': _ttsAccent,
           if (_recommendedTopic == topic) 'recommended': 'true',
+          if (_recommendedTopic == topic && _recommendedTopicId != null)
+            'recommended_id': _recommendedTopicId!,
         },
       ).toString(),
     );

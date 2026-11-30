@@ -95,12 +95,14 @@ void main() {
       'card': null,
       'quality': _quality(isSufficient: false),
       'retry_guidance': 'Try a more specific topic.',
+      'failure_reason': 'SEARCH_NO_RESULTS',
       'example_topics': <String>['recent Lotte Giants game'],
     });
 
     expect(result.ready, isFalse);
     expect(result.card, isNull);
     expect(result.retryGuidance, 'Try a more specific topic.');
+    expect(result.failureReason, 'SEARCH_NO_RESULTS');
     expect(result.exampleTopics, <String>['recent Lotte Giants game']);
   });
 

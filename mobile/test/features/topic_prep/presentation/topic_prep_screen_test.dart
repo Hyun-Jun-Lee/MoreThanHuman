@@ -343,77 +343,31 @@ void main() {
     },
   );
 
-  for (final locale in ['en', 'ko']) {
-    testWidgets(
-      'Accent matches direction heading style and spacing in $locale',
-      (tester) async {
-        await tester.pumpWidget(
-          _app(
-            repository: _FakeTopicPrepRepository(
-              language: LearningLanguageContext.defaultContext,
-            ),
-            locale: Locale(locale),
-            initialLocation:
-                '${AppRoute.topicPrep}?topic=recent%20lotte&recommended=true',
-          ),
-        );
-        await tester.pumpAndSettle();
-        final accent = find.text('Accent');
-        final direction = find.text(
-          locale == 'ko'
-              ? '어떤 주제가 좋으세요?'
-              : 'WHAT WOULD YOU LIKE TO TALK ABOUT?',
-        );
-        expect(accent, findsOneWidget);
-        expect(
-          tester.widget<Text>(accent).style,
-          tester.widget<Text>(direction).style,
-        );
-        final accentHeader = find.byKey(const ValueKey('accent-heading'));
-        final directionHeader = find.byKey(
-          const ValueKey('topic-directions-heading'),
-        );
-        expect(
-          tester.getSize(accentHeader).height,
-          tester.getSize(directionHeader).height,
-        );
-        expect(
-          tester.getTopLeft(accent).dy - tester.getTopLeft(accentHeader).dy,
-          closeTo(
-            tester.getTopLeft(direction).dy -
-                tester.getTopLeft(directionHeader).dy,
-            0.1,
-          ),
-        );
-        expect(
-          tester.getTopLeft(accentHeader).dy -
-              tester.getBottomLeft(find.text('recent lotte')).dy,
-          AppSpacing.xl,
-        );
-        expect(
-          tester.getTopLeft(directionHeader).dy -
-              tester
-                  .getBottomLeft(find.byKey(const ValueKey('accent-options')))
-                  .dy,
-          AppSpacing.xl,
-        );
-        expect(
-          tester.getTopLeft(find.byKey(const ValueKey('accent-options'))).dy -
-              tester.getBottomLeft(accentHeader).dy,
-          AppSpacing.xs,
-        );
-        expect(
-          tester
-                  .getTopLeft(
-                    find.byKey(const ValueKey('topic-directions-options')),
-                  )
-                  .dy -
-              tester.getBottomLeft(directionHeader).dy,
-          AppSpacing.xs,
-        );
-      },
+  testWidgets('saved recommendation loads by ID and keeps summary hidden', (
+    tester,
+  ) async {
+    final repository = _SavedTopicPrepRepository();
+    await tester.pumpWidget(
+      _app(
+        repository: repository,
+        initialLocation:
+            '${AppRoute.topicPrep}?topic=recent%20lotte&recommended=true&recommended_id=topic-1',
+      ),
     );
-  }
+    await tester.pumpAndSettle();
+
+    expect(repository.savedIds, ['topic-1']);
+    expect(find.text('CASUAL CHAT'), findsOneWidget);
+    expect(find.text('SUMMARY'), findsNothing);
+    expect(find.text('Lotte won 8-3.'), findsNothing);
+  });
+
+  testWidgets('Topic Prep no longer offers accent selection', (tester) async {
+    await tester.pumpWidget(_app(repository: _FakeTopicPrepRepository()));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('accent-heading')), findsNothing);
+    expect(find.byKey(const ValueKey('accent-options')), findsNothing);
+  });
 
   testWidgets(
     'ready state shows summary and default question without sources',
@@ -714,6 +668,21 @@ void main() {
     expect(find.text('Lotte won 8-3.'), findsOneWidget);
   });
 
+  testWidgets('editing a topic keeps the selected accent', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        initialLocation: '${AppRoute.topicPrep}?topic=too%20broad&accent=gb',
+        repository: _FakeTopicPrepRepository(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Edit topic'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('accent-selected-gb')), findsOneWidget);
+    expect(find.byKey(const ValueKey('topic-input-card')), findsOneWidget);
+  });
+
   testWidgets('error state can retry the same topic', (
     WidgetTester tester,
   ) async {
@@ -745,24 +714,31 @@ void main() {
         _FakeConversationRepository();
     await tester.pumpWidget(
       _app(
-        repository: _FakeTopicPrepRepository(),
+        repository: _FakeTopicPrepRepository(
+          language: LearningLanguageContext.defaultContext,
+        ),
         conversationRepository: conversationRepository,
+        initialLocation: '${AppRoute.topicPrep}?topic=recent%20lotte&accent=gb',
       ),
     );
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
-      find.bySemanticsLabel('First answer in Korean'),
+      find.bySemanticsLabel('First answer in English'),
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.enterText(find.byType(TextField).last, '오늘 불펜이 좋았어요.');
+    await tester.enterText(
+      find.byType(TextField).last,
+      'The bullpen was strong.',
+    );
     await tester.pump();
     await tester.tap(find.byTooltip('Send message'));
     await tester.pumpAndSettle();
 
     expect(find.text('Conversation conversation-id'), findsOneWidget);
-    expect(conversationRepository.lastFirstMessage, '오늘 불펜이 좋았어요.');
+    expect(conversationRepository.lastFirstMessage, 'The bullpen was strong.');
+    expect(conversationRepository.lastAccent, 'gb');
     expect(conversationRepository.lastDirection, 'CASUAL_CHAT');
     expect(
       conversationRepository.lastSelectedQuestion,
@@ -779,9 +755,12 @@ void main() {
         _FakeConversationAudioRecorder();
     await tester.pumpWidget(
       _app(
-        repository: _FakeTopicPrepRepository(),
+        repository: _FakeTopicPrepRepository(
+          language: LearningLanguageContext.defaultContext,
+        ),
         conversationRepository: conversationRepository,
         recorder: recorder,
+        initialLocation: '${AppRoute.topicPrep}?topic=recent%20lotte&accent=au',
       ),
     );
     await tester.pumpAndSettle();
@@ -805,11 +784,38 @@ void main() {
     expect(recorder.startCount, 1);
     expect(recorder.stopCount, 1);
     expect(conversationRepository.lastAudioFilename, 'answer.m4a');
+    expect(conversationRepository.lastAccent, 'au');
     expect(conversationRepository.lastDirection, 'CASUAL_CHAT');
     expect(
       conversationRepository.lastSelectedQuestion,
       'What stood out in the game?',
     );
+  });
+  testWidgets('search failure retries the same topic', (
+    WidgetTester tester,
+  ) async {
+    final repository = _FakeTopicPrepRepository();
+    await tester.pumpWidget(
+      _app(
+        initialLocation:
+            '${AppRoute.topicPrep}?topic=${Uri.encodeQueryComponent('temporary search failure')}',
+        repository: repository,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Search failed. Please try again shortly.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+
+    expect(
+      repository.topics.where((topic) => topic == 'temporary search failure'),
+      hasLength(2),
+    );
+    expect(find.text('Lotte won 8-3.'), findsOneWidget);
   });
 }
 
@@ -829,6 +835,7 @@ Widget _app({
         builder: (_, GoRouterState state) {
           return TopicInputScreen(
             initialTopic: state.uri.queryParameters['topic'],
+            initialAccent: state.uri.queryParameters['accent'] ?? 'us',
           );
         },
       ),
@@ -837,8 +844,10 @@ Widget _app({
         builder: (_, GoRouterState state) {
           return TopicPrepScreen(
             initialTopic: state.uri.queryParameters['topic']!,
+            initialAccent: state.uri.queryParameters['accent'] ?? 'us',
             isRecommendedTopic:
                 state.uri.queryParameters['recommended'] == 'true',
+            recommendedTopicId: state.uri.queryParameters['recommended_id'],
           );
         },
       ),
@@ -850,6 +859,7 @@ Widget _app({
       ),
     ],
   );
+
   return ProviderScope(
     overrides: [
       topicPrepRepositoryProvider.overrideWithValue(repository),
@@ -918,6 +928,17 @@ class _FakeTopicPrepRepository
     if (topic == failFirstTopic &&
         topics.where((value) => value == topic).length == 1) {
       throw StateError('Temporary failure');
+    }
+    if (topic == 'temporary search failure' &&
+        topics.where((value) => value == topic).length == 1) {
+      return TopicPrepResult(
+        ready: false,
+        quality: _quality(isSufficient: false),
+        language: language,
+        failureReason: 'SEARCH_FAILED',
+        retryGuidance: 'Search failed. Please try again shortly.',
+        exampleTopics: const <String>[],
+      );
     }
     if (topic == 'too broad') {
       return TopicPrepResult(
@@ -1050,6 +1071,17 @@ class _FakeTopicPrepRepository
   }
 }
 
+class _SavedTopicPrepRepository extends _FakeTopicPrepRepository
+    implements RecommendedTopicPrepRepository {
+  final List<String> savedIds = <String>[];
+
+  @override
+  Future<TopicPrepResult> loadRecommendedTopic(String topicId) {
+    savedIds.add(topicId);
+    return prepareTopic('recent lotte');
+  }
+}
+
 class _StreamingTopicPrepRepository extends _FakeTopicPrepRepository
     implements TopicPrepStreamRepository {
   final StreamController<TopicPrepStreamEvent> events =
@@ -1087,6 +1119,7 @@ class _FakeConversationRepository
   String? lastDirection;
   String? lastSelectedQuestion;
   String? lastAudioFilename;
+  String? lastAccent;
   String? lastCustomFocus;
 
   @override
@@ -1100,6 +1133,7 @@ class _FakeConversationRepository
     bool includeAudioResponse = true,
   }) async {
     lastFirstMessage = firstMessage;
+    lastAccent = ttsAccent;
     lastDirection = conversationDirection;
     lastSelectedQuestion = selectedQuestion;
     return const MultimodalConversationResponse(
@@ -1122,6 +1156,7 @@ class _FakeConversationRepository
     bool includeAudioResponse = true,
   }) async {
     lastAudioFilename = audioFile.filename;
+    lastAccent = ttsAccent;
     lastDirection = conversationDirection;
     lastSelectedQuestion = selectedQuestion;
     return const MultimodalConversationResponse(

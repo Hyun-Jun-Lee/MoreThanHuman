@@ -1,4 +1,3 @@
-import 'package:curitalk/features/conversation/presentation/widgets/accent_selector.dart';
 import 'dart:async';
 
 import 'package:curitalk/app/router/app_router.dart';
@@ -17,20 +16,25 @@ class TopicPrepScreen extends ConsumerStatefulWidget {
   const TopicPrepScreen({
     required this.initialTopic,
     this.isRecommendedTopic = false,
+    this.recommendedTopicId,
+    this.initialAccent = 'us',
     super.key,
   });
 
   final String initialTopic;
   final bool isRecommendedTopic;
+  final String? recommendedTopicId;
+  final String initialAccent;
 
   @override
   ConsumerState<TopicPrepScreen> createState() => _TopicPrepScreenState();
 }
 
 class _TopicPrepScreenState extends ConsumerState<TopicPrepScreen> {
-  String _ttsAccent = 'us';
+  late String _ttsAccent;
   late String _topic;
   late bool _showSummary;
+  String? _recommendedTopicId;
   late final TextEditingController _answerController;
   late final TextEditingController _customFocusController;
   late final ConversationAudioRecorder _recorder;
@@ -53,7 +57,11 @@ class _TopicPrepScreenState extends ConsumerState<TopicPrepScreen> {
   void initState() {
     super.initState();
     _topic = widget.initialTopic.trim();
+    _ttsAccent = const {'us', 'gb', 'au'}.contains(widget.initialAccent)
+        ? widget.initialAccent
+        : 'us';
     _showSummary = !widget.isRecommendedTopic;
+    _recommendedTopicId = widget.recommendedTopicId;
     _answerController = TextEditingController();
     _customFocusController = TextEditingController();
     _recorder = ref.read(conversationAudioRecorderProvider);
@@ -73,10 +81,14 @@ class _TopicPrepScreenState extends ConsumerState<TopicPrepScreen> {
   @override
   Widget build(BuildContext context) {
     final AppCopy copy = AppCopy.of(context);
-    final AsyncValue<TopicPrepResult> result = ref.watch(
-      topicPrepControllerProvider(_topic),
-    );
-    final String? partialSummary = ref.watch(topicPrepSummaryProvider(_topic));
+    final AsyncValue<TopicPrepResult> result = _recommendedTopicId == null
+        ? ref.watch(topicPrepControllerProvider(_topic))
+        : ref.watch(
+            recommendedTopicPrepControllerProvider(_recommendedTopicId!),
+          );
+    final String? partialSummary = _recommendedTopicId == null
+        ? ref.watch(topicPrepSummaryProvider(_topic))
+        : null;
     final StartConversationState startState = ref.watch(
       startConversationControllerProvider,
     );
@@ -93,7 +105,13 @@ class _TopicPrepScreenState extends ConsumerState<TopicPrepScreen> {
           title: copy.topicPrepFailedTitle,
           message: copy.connectionRetryMessage,
           onRetry: () {
-            ref.read(topicPrepControllerProvider(_topic).notifier).reload();
+            if (_recommendedTopicId case final String id) {
+              ref
+                  .read(recommendedTopicPrepControllerProvider(id).notifier)
+                  .reload();
+            } else {
+              ref.read(topicPrepControllerProvider(_topic).notifier).reload();
+            }
           },
         ),
         data: (TopicPrepResult result) {
@@ -101,21 +119,14 @@ class _TopicPrepScreenState extends ConsumerState<TopicPrepScreen> {
             return _LowQualityTopicPrepView(
               result: result,
               onEditTopic: () => _editTopic(context),
+              onRetry: () => ref
+                  .read(topicPrepControllerProvider(_topic).notifier)
+                  .reload(),
               onExampleTopicSelected: _prepareAnotherTopic,
             );
           }
           return _ReadyTopicPrepView(
             showSummary: _showSummary,
-            accentSelector:
-                result.language.targetLanguage == LearningLanguageCode.en
-                ? AccentSelector(
-                    sectionHeading: true,
-                    value: _ttsAccent,
-                    onChanged: startState.isStarting
-                        ? null
-                        : (value) => setState(() => _ttsAccent = value),
-                  )
-                : const SizedBox.shrink(),
             card: result.card!,
             directions:
                 _regeneratedDirections?.directions ?? result.card!.directions,
@@ -187,6 +198,7 @@ class _TopicPrepScreenState extends ConsumerState<TopicPrepScreen> {
   void _prepareAnotherTopic(String topic) {
     setState(() {
       _topic = topic.trim();
+      _recommendedTopicId = null;
       _showSummary = true;
       _selectedDirection = null;
       _selectedQuestionIndex = 0;
@@ -205,8 +217,21 @@ class _TopicPrepScreenState extends ConsumerState<TopicPrepScreen> {
 
   void _editTopic(BuildContext context) {
     context.go(
-      '${AppRoute.topicInput}?topic=${Uri.encodeQueryComponent(_topic)}',
+      Uri(
+        path: AppRoute.topicInput,
+        queryParameters: {'topic': _topic, 'accent': _ttsAccent},
+      ).toString(),
     );
+  }
+
+  LearningLanguageContext? _preparedLanguage() {
+    if (_recommendedTopicId case final String id) {
+      return ref
+          .read(recommendedTopicPrepControllerProvider(id))
+          .value
+          ?.language;
+    }
+    return ref.read(topicPrepControllerProvider(_topic)).value?.language;
   }
 
   Future<void> _startFreeChat(
@@ -238,12 +263,7 @@ class _TopicPrepScreenState extends ConsumerState<TopicPrepScreen> {
         .read(startConversationControllerProvider.notifier)
         .startFreeChat(
           ttsAccent:
-              ref
-                      .read(topicPrepControllerProvider(_topic))
-                      .value
-                      ?.language
-                      .targetLanguage ==
-                  LearningLanguageCode.en
+              _preparedLanguage()?.targetLanguage == LearningLanguageCode.en
               ? _ttsAccent
               : 'us',
           firstMessage: firstMessage,
@@ -281,12 +301,7 @@ class _TopicPrepScreenState extends ConsumerState<TopicPrepScreen> {
         .read(startConversationControllerProvider.notifier)
         .startFreeChatWithAudio(
           ttsAccent:
-              ref
-                      .read(topicPrepControllerProvider(_topic))
-                      .value
-                      ?.language
-                      .targetLanguage ==
-                  LearningLanguageCode.en
+              _preparedLanguage()?.targetLanguage == LearningLanguageCode.en
               ? _ttsAccent
               : 'us',
           audioFile: audioFile,
@@ -715,7 +730,6 @@ class _LoadingTopicPrepView extends StatelessWidget {
 
 class _ReadyTopicPrepView extends StatelessWidget {
   const _ReadyTopicPrepView({
-    required this.accentSelector,
     required this.showSummary,
     required this.card,
     required this.directions,
@@ -751,7 +765,6 @@ class _ReadyTopicPrepView extends StatelessWidget {
     this.isVoiceBusy = false,
   });
 
-  final Widget accentSelector;
   final bool showSummary;
   final TopicPrepCard card;
   final List<TopicPrepDirection> directions;
@@ -804,7 +817,6 @@ class _ReadyTopicPrepView extends StatelessWidget {
       children: <Widget>[
         const SizedBox(height: AppSpacing.lg),
         Text(card.topic, style: AppTypography.headlineLg),
-        accentSelector,
         if (showSummary) ...<Widget>[
           const SizedBox(height: AppSpacing.lg),
           AppColorBlockCard(
@@ -871,7 +883,7 @@ class _ReadyTopicPrepView extends StatelessWidget {
               key: const ValueKey('custom-focus-open'),
               label: isPreparingCustomFocus
                   ? copy.preparingCustomQuestions
-                  : copy.customFocusOpenLabel,
+                  : copy.directInputLabel,
               selected: false,
               onSelected: isPreparingCustomFocus || isRegeneratingQuestions
                   ? null
@@ -1113,11 +1125,13 @@ class _LowQualityTopicPrepView extends StatelessWidget {
   const _LowQualityTopicPrepView({
     required this.result,
     required this.onEditTopic,
+    required this.onRetry,
     required this.onExampleTopicSelected,
   });
 
   final TopicPrepResult result;
   final VoidCallback onEditTopic;
+  final VoidCallback onRetry;
   final ValueChanged<String> onExampleTopicSelected;
 
   @override
@@ -1131,16 +1145,28 @@ class _LowQualityTopicPrepView extends StatelessWidget {
     final _TopicPrepFallbackCopy copy = _TopicPrepFallbackCopy.forLanguage(
       result.language.feedbackLanguage,
     );
+    final bool retrySameTopic = const <String>{
+      'SEARCH_FAILED',
+      'CARD_GENERATION_FAILED',
+      'CARD_INCOMPLETE',
+    }.contains(result.failureReason);
+    final String retryLabel = switch (result.language.feedbackLanguage) {
+      LearningLanguageCode.ko => '다시 시도',
+      LearningLanguageCode.zh => '重试',
+      LearningLanguageCode.en => 'Try again',
+    };
 
     return ListView(
       children: <Widget>[
         const SizedBox(height: AppSpacing.xl),
         TopicRetryCard(
-          title: copy.title,
+          title: result.failureReason != null
+              ? AppCopy.of(context).topicPrepFailedTitle
+              : copy.title,
           message: message,
-          editTopicLabel: copy.editTopicLabel,
+          editTopicLabel: retrySameTopic ? retryLabel : copy.editTopicLabel,
           tryAnotherIdeaLabel: copy.tryAnotherIdeaLabel,
-          onEditTopic: onEditTopic,
+          onEditTopic: retrySameTopic ? onRetry : onEditTopic,
           onTryAnotherIdea: result.exampleTopics.isEmpty
               ? onEditTopic
               : () => onExampleTopicSelected(result.exampleTopics.first),

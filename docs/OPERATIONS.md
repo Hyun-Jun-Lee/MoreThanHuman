@@ -282,6 +282,16 @@ Docker Compose로 배포한 서버에서는 저장소 루트에서 `docker compo
 
 `--pair ko-en|en-ko|all`로 대상 언어쌍을 고르고 `--week-start YYYY-MM-DD`로 슬롯을 지정할 수 있어요. 이 날짜는 월요일이어야 하며 미래 슬롯은 발행하지 않아요. 기본 슬롯은 서울 시간 월요일 05:00부터 시작해요. 실행하면 LLM 사용량이 발생해요. JSON stdout의 각 언어쌍 `published`/`existing`/`republished`/`failed`와 개수를 확인해요. 각 언어쌍당 모국어 주제와 학습 언어 첫 질문 8쌍을 요청하고 최소 6쌍이 검사를 통과해야 발행해요. 기본 재실행은 기존 묶음을 유지해요.
 
+`20261130_0001` 이후 신규 발행은 승인된 각 주제의 요약·방향 3개·방향별 질문과 번역 3개를 추가 생성해 검증·안전성 심사를 마친 뒤 저장해요. 하나라도 실패하면 해당 언어쌍 묶음을 발행하지 않아요. 추가 실패 코드는 `invalid_prepared_directions`, `preparation_failed`, `unsafe_prepared_directions`, `preparation_review_failed`예요. 기존 주제의 준비 데이터는 이번 발행 명령이 채우지 않으며, 이를 위해 `--republish`를 실행하면 기존 문구와 첫 질문까지 교체돼요.
+
+기존 발행 주제의 준비 카드는 새 마이그레이션 적용 후 별도 명령으로 채워요. 먼저 `--dry-run`으로 언어쌍별 대상을 확인하고, 실제 실행 후 다시 `--dry-run`을 실행해 남은 항목을 확인해요. 모든 주차의 보관되지 않은 미준비 주제를 처리하며, 주제 문구·ID는 유지하고 첫 질문을 카드의 첫 질문으로 교체해요. 항목별로 생성·검증·안전성 심사 후 저장하므로 일부 실패해도 성공한 항목은 남아요. 같은 명령을 다시 실행하면 실패하거나 새로 누락된 항목만 처리해요. `--limit N`은 언어쌍당 최대 N개를 처리해요. 결과에는 원문·DB 오류·비밀 설정을 출력하지 않아요.
+
+```bash
+uv run python -m scripts.backfill_weekly_topic_preparations --pair all --dry-run
+uv run python -m scripts.backfill_weekly_topic_preparations --pair all
+uv run python -m scripts.backfill_weekly_topic_preparations --pair all --dry-run
+```
+
 재발행은 후보 12쌍에서 최대 8쌍을 선별해요. 실패 결과의 `error`는 `invalid_generated_json`, `not_enough_valid_topics`, `not_enough_fresh_topics`, `invalid_safety_review`, `not_enough_approved_topics`, `not_enough_topics_to_preserve_ids`, `generation_failed`, `publication_failed` 중 하나예요. `valid_count`, `approved_count`, `required_count`는 해당 단계에서 확인된 개수예요. CLI는 원문이나 DB 오류 세부 정보를 출력하지 않아요. 한 언어쌍만 실패했다면 성공한 쌍을 다시 생성할 필요 없이 `--pair ko-en --republish`처럼 실패한 쌍만 재실행해요.
 
 기존 주차를 새 주제·첫 질문으로 교체하려면 migration과 새 API 배포 후 `uv run python -m scripts.generate_weekly_topics --pair all --republish`를 실행해요. Docker에서는 `docker compose exec api python -m scripts.generate_weekly_topics --pair all --republish`를 사용해요. 모든 후보를 검증한 다음 활성 주제의 ID를 유지하며 문구와 질문을 한 트랜잭션에서 교체해요. 기존 활성 주제 수보다 검증된 후보가 적으면 기존 발행을 유지하고 실패로 종료해요. 보관된 주제와 완료된 대화·시작 예약은 보존해요. `--pair all`은 언어쌍별로 순서대로 실행되므로 한쪽만 성공할 수 있어요. migration 후 재발행 전의 구형 주제는 첫 질문이 없어 새 대화를 시작할 수 없으므로, 배포 작업 중 재발행을 완료하고 목록·시작 동작을 확인해요.
