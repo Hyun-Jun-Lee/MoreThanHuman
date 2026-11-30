@@ -131,8 +131,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       ),
                       if (Theme.of(context).platform == TargetPlatform.iOS) ...[
                         const SizedBox(height: AppSpacing.lg),
-                        _ProfileSectionLabel(copy.subscriptionTitle),
-                        const SizedBox(height: AppSpacing.xs),
                         _ProfileSurface(
                           key: const ValueKey('profile-subscription-options'),
                           onTap: () => context.push(AppRoute.paywall),
@@ -232,8 +230,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         ),
                       ],
                       const SizedBox(height: AppSpacing.lg),
-                      _ProfileSectionLabel(copy.languageSettingsSectionLabel),
-                      const SizedBox(height: AppSpacing.xs),
                       _ProfileSurface(
                         key: const ValueKey('profile-language-settings-card'),
                         child: Column(
@@ -322,8 +318,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               ),
                             ),
                       ),
-                      _ProfileSectionLabel(copy.accountLabel),
-                      const SizedBox(height: AppSpacing.xs),
+                      const SizedBox(height: AppSpacing.lg),
                       _ProfileSurface(
                         key: const ValueKey('profile-account-card'),
                         child: Column(
@@ -622,24 +617,6 @@ class _ProfileSurface extends StatelessWidget {
       child: content,
     );
   }
-}
-
-class _ProfileSectionLabel extends StatelessWidget {
-  const _ProfileSectionLabel(this.label);
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(left: AppSpacing.xs),
-    child: Text(
-      label,
-      style: AppTypography.caption.copyWith(
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-        fontWeight: FontWeight.w700,
-      ),
-    ),
-  );
 }
 
 class _ProfileSettingCopy extends StatelessWidget {

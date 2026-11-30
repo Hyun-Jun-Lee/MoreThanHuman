@@ -1,8 +1,10 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:curitalk/app/theme/app_theme.dart';
+import 'package:curitalk/app/theme/tokens/tokens.dart';
 import 'package:curitalk/features/home/domain/daily_snack_basket.dart';
 import 'package:curitalk/features/home/domain/language_snack.dart';
+import 'package:curitalk/features/home/presentation/widgets/language_snack_content.dart';
 import 'package:curitalk/features/home/presentation/widgets/snack_tomato_basket.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -22,6 +24,134 @@ void main() {
           ..addFont(rootBundle.load('assets/fonts/Freesentation-7Bold.ttf')))
         .load();
   });
+  testWidgets(
+    'snack popup keeps side-sized bottom space and bare top-right close',
+    (tester) async {
+      final harness = _Harness(
+        snacks: List.generate(12, (index) => testSnack(index, type: 'homonym')),
+      );
+      await tester.pumpWidget(harness.app(reducedMotion: true));
+      await tester.pumpAndSettle();
+      await tester.tap(_touch);
+      await tester.pumpAndSettle();
+      await tester.tap(_touch);
+      await tester.pumpAndSettle();
+
+      final header = find.byKey(const ValueKey('snack-dialog-header'));
+      final titlePadding = tester.widget<Padding>(
+        find
+            .ancestor(
+              of: find.byKey(const ValueKey('snack-category-title')),
+              matching: find.byType(Padding),
+            )
+            .first,
+      );
+      final scroll = tester.widget<SingleChildScrollView>(
+        find.byKey(const ValueKey('snack-content-scroll')),
+      );
+      expect((titlePadding.padding as EdgeInsets).top, AppSpacing.sm);
+      expect((scroll.padding as EdgeInsets).top, AppSpacing.sm);
+      expect((scroll.padding as EdgeInsets).bottom, AppSpacing.lg);
+      final close = find.byKey(const ValueKey('close-snack'));
+      expect(
+        tester.getSize(header).width,
+        tester
+            .getSize(find.byKey(const ValueKey('snack-content-scroll')))
+            .width,
+      );
+      expect(
+        tester
+            .getTopLeft(find.byKey(const ValueKey('snack-category-title')))
+            .dx,
+        tester.getTopLeft(header).dx + AppSpacing.lg,
+      );
+      expect(tester.getTopLeft(close).dy, tester.getTopLeft(header).dy);
+      expect(tester.getTopRight(close).dx, tester.getTopRight(header).dx);
+      expect(
+        tester
+            .getTopLeft(find.byKey(const ValueKey('snack-category-title')))
+            .dy,
+        tester.getTopLeft(find.byIcon(Icons.close_rounded)).dy,
+      );
+      expect(
+        tester.widget<IconButton>(close).style?.backgroundColor?.resolve({}),
+        Colors.transparent,
+      );
+      expect(
+        tester.widget<Icon>(find.byIcon(Icons.close_rounded)).color,
+        const Color(0xFF6B7280),
+      );
+      expect(
+        find.descendant(
+          of: find.byType(LanguageSnackContent),
+          matching: find.byType(Divider),
+        ),
+        findsNothing,
+      );
+      final secondCore = find
+          .ancestor(of: find.text('word-0-1'), matching: find.byType(Container))
+          .first;
+      final exampleHeading = find.text('이렇게 써요');
+      final firstExample = find
+          .byWidgetPredicate(
+            (widget) =>
+                widget is Text &&
+                (widget.textSpan?.toPlainText().contains(
+                      'This is an example sentence.',
+                    ) ??
+                    false),
+          )
+          .first;
+      expect(
+        tester.getTopLeft(exampleHeading).dy -
+            tester.getBottomLeft(secondCore).dy,
+        20,
+      );
+      expect(
+        tester.getTopLeft(firstExample).dy -
+            tester.getBottomLeft(exampleHeading).dy,
+        AppSpacing.xs,
+      );
+      expect(
+        tester.getTopLeft(find.textContaining('표현을 사용하는 예문이에요.').first).dy -
+            tester.getBottomLeft(firstExample).dy,
+        AppSpacing.xxs,
+      );
+      expect(tester.widget<Text>(firstExample).style?.fontSize, 14);
+      expect(
+        tester
+            .widget<Text>(find.textContaining('표현을 사용하는 예문이에요.').first)
+            .style
+            ?.fontSize,
+        14,
+      );
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('snack-category-title')))
+            .style
+            ?.fontSize,
+        18,
+      );
+      expect(
+        tester.widget<Text>(find.text('word-0-0').first).style?.fontSize,
+        24,
+      );
+      expect(
+        tester.widget<Text>(find.text('다른 뜻을 가진 표현이에요.').first).style?.fontSize,
+        14,
+      );
+      expect(
+        tester.getBottomLeft(find.text('표현을 사용하는 예문이에요.').last).dy +
+            AppSpacing.lg,
+        closeTo(
+          tester
+              .getBottomLeft(find.byKey(const ValueKey('snack-content-scroll')))
+              .dy,
+          0.01,
+        ),
+      );
+    },
+  );
   for (final width in [320.0, 390.0, 768.0]) {
     testWidgets('debug reset control fits at $width with large text', (
       tester,
@@ -345,13 +475,15 @@ void main() {
             find.text(
               type == 'idiomatic_expression' ? 'break the ice' : 'word-0-0',
             ),
-            findsNWidgets(
-              type == 'idiomatic_expression' || type == 'regional_variant'
-                  ? 1
-                  : 2,
-            ),
+            findsOneWidget,
           );
           expect(tester.takeException(), isNull);
+          if (width == 390 && type == 'homonym') {
+            final detail = find.textContaining('다른 뜻을 가진 표현이에요.').first;
+            expect(tester.widget<Text>(detail).softWrap, isTrue);
+            expect(tester.widget<Text>(detail).overflow, TextOverflow.visible);
+            expect(tester.getSize(detail).height, greaterThan(50));
+          }
           await _capture(tester, 'popup-$type-${width.toInt()}');
           await tester.tap(_close);
           await tester.pumpAndSettle();

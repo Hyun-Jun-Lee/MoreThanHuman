@@ -28,6 +28,7 @@ class RoleplayScenarioCard extends StatelessWidget {
       onTap: onTap,
       icon: Icon(scenario.icon),
       surfaceColor: selected ? AppPalette.blockCream : null,
+      showSelectedDecoration: false,
       semanticLabel: AppCopy.of(
         context,
       ).roleplayScenarioSemanticLabel(scenario.title),

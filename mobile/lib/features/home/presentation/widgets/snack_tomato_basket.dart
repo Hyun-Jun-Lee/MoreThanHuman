@@ -435,27 +435,45 @@ class _SnackDialogState extends State<_SnackDialog> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(
-              left: AppSpacing.lg,
-              right: AppSpacing.xs,
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+          SizedBox(
+            width: double.infinity,
+            child: Stack(
+              key: const ValueKey('snack-dialog-header'),
               children: [
-                Expanded(
+                Padding(
+                  padding: const EdgeInsets.only(
+                    left: AppSpacing.lg,
+                    right: AppSpacing.xxl,
+                    top: AppSpacing.sm,
+                  ),
                   child: Text(
                     AppCopy.forLocale(
                       Locale(snack.explanationLanguage),
                     ).languageSnackTypeLabel(snack.contentType),
-                    style: AppTypography.label,
+                    key: const ValueKey('snack-category-title'),
+                    style: AppTypography.body.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
-                IconButton(
-                  key: const ValueKey('close-snack'),
-                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close_rounded),
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  child: IconButton(
+                    key: const ValueKey('close-snack'),
+                    tooltip: MaterialLocalizations.of(
+                      context,
+                    ).closeButtonTooltip,
+                    onPressed: () => Navigator.pop(context),
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.transparent,
+                      overlayColor: Colors.transparent,
+                    ),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: Color(0xFF6B7280),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -465,10 +483,11 @@ class _SnackDialogState extends State<_SnackDialog> {
               controller: _scrollController,
               thumbVisibility: true,
               child: SingleChildScrollView(
+                key: const ValueKey('snack-content-scroll'),
                 controller: _scrollController,
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.lg,
-                  0,
+                  AppSpacing.sm,
                   AppSpacing.lg,
                   AppSpacing.lg,
                 ),

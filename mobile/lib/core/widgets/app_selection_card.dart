@@ -12,6 +12,7 @@ class AppSelectionCard extends StatelessWidget {
     this.icon,
     this.trailing,
     this.surfaceColor,
+    this.showSelectedDecoration = true,
     this.semanticLabel,
     super.key,
   });
@@ -24,6 +25,7 @@ class AppSelectionCard extends StatelessWidget {
   final Widget? icon;
   final Widget? trailing;
   final Color? surfaceColor;
+  final bool showSelectedDecoration;
   final String? semanticLabel;
 
   @override
@@ -31,10 +33,11 @@ class AppSelectionCard extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     final AppSemanticColors semanticColors = AppSemanticColors.of(context);
     final bool isEnabled = onTap != null;
-    final Color borderColor = selected
+    final bool decorateSelection = selected && showSelectedDecoration;
+    final Color borderColor = decorateSelection
         ? semanticColors.focusBorder
         : theme.colorScheme.outlineVariant;
-    final double borderWidth = selected
+    final double borderWidth = decorateSelection
         ? AppBorderWidth.focused
         : AppBorderWidth.hairline;
     final Color contentColor = isEnabled
@@ -99,7 +102,7 @@ class AppSelectionCard extends StatelessWidget {
                   if (trailing != null) ...<Widget>[
                     const SizedBox(width: AppSpacing.md),
                     trailing!,
-                  ] else if (selected) ...<Widget>[
+                  ] else if (decorateSelection) ...<Widget>[
                     const SizedBox(width: AppSpacing.md),
                     Icon(
                       Icons.check_circle_rounded,

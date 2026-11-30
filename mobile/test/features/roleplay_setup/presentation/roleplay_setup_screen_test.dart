@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:curitalk/app/theme/app_theme.dart';
+import 'package:curitalk/app/theme/tokens/tokens.dart';
 import 'package:curitalk/core/network/network.dart';
 import 'package:curitalk/features/auth/auth.dart';
 import 'package:curitalk/features/language/language.dart';
@@ -20,18 +21,24 @@ void main() {
     expect(find.text('United States'), findsOneWidget);
     expect(find.text('United Kingdom'), findsOneWidget);
     expect(find.text('Choose a situation'), findsOneWidget);
+    final accentHeading = tester.widget<Text>(find.text('Choose an accent'));
+    final situationHeading = tester.widget<Text>(
+      find.text('Choose a situation'),
+    );
+    expect(accentHeading.style, situationHeading.style);
+    expect(accentHeading.textAlign, TextAlign.center);
     expect(
       find.text('Choose a situation to practice, or create your own.'),
-      findsOneWidget,
+      findsNothing,
     );
     expect(
       tester.widget<Text>(find.text('Choose a situation')).textAlign,
       TextAlign.center,
     );
     expect(find.text('Cafe order'), findsOneWidget);
-    expect(find.text('CUSTOM ROLEPLAY'), findsOneWidget);
+    expect(find.text('Write your own'), findsOneWidget);
     expect(
-      tester.getTopLeft(find.text('CUSTOM ROLEPLAY')).dy,
+      tester.getTopLeft(find.text('Write your own')).dy,
       lessThan(tester.getTopLeft(find.text('Cafe order')).dy),
     );
     expect(_startButton(tester).enabled, isFalse);
@@ -43,7 +50,7 @@ void main() {
     expect(find.text('Hotel check-in'), findsOneWidget);
   });
 
-  testWidgets('centers Korean heading and instruction', (
+  testWidgets('centers Korean heading without extra instruction', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(_app(locale: const Locale('ko')));
@@ -53,10 +60,8 @@ void main() {
       tester.widget<Text>(find.text('상황을 골라 보세요')).textAlign,
       TextAlign.center,
     );
-    expect(
-      tester.widget<Text>(find.text('연습하려는 상황을 선택하거나 직접 만들어요')).textAlign,
-      TextAlign.center,
-    );
+    expect(find.text('연습하려는 상황을 선택하거나 직접 만들어요'), findsNothing);
+    expect(find.text('직접 입력하기'), findsOneWidget);
   });
 
   testWidgets('shows Korean scenario descriptions to English learners', (
@@ -120,13 +125,40 @@ void main() {
   testWidgets('selecting a preset enables start', (WidgetTester tester) async {
     await tester.pumpWidget(_app());
 
+    final double titleX = tester.getTopLeft(find.text('Cafe order')).dx;
+    final double descriptionX = tester
+        .getTopLeft(find.text('음료를 주문하고, 메뉴를 물어보고, 자연스럽게 결제해요.'))
+        .dx;
     await tester.tap(find.text('Cafe order'));
     await tester.pumpAndSettle();
 
     expect(_startButton(tester).enabled, isTrue);
+    expect(tester.getTopLeft(find.text('Cafe order')).dx, titleX);
+    expect(
+      tester.getTopLeft(find.text('음료를 주문하고, 메뉴를 물어보고, 자연스럽게 결제해요.')).dx,
+      descriptionX,
+    );
+    expect(find.byIcon(Icons.check_circle_rounded), findsNothing);
+    final Finder card = find.byType(RoleplayScenarioCard).first;
+    final Material material = tester.widget<Material>(
+      find.descendant(of: card, matching: find.byType(Material)).first,
+    );
+    expect(material.color, AppPalette.blockCream);
+    expect(
+      (material.shape! as RoundedRectangleBorder).side.width,
+      AppBorderWidth.hairline,
+    );
     expect(
       find.bySemanticsLabel('Roleplay scenario: Cafe order'),
       findsOneWidget,
+    );
+    expect(
+      tester
+          .widgetList<Semantics>(
+            find.descendant(of: card, matching: find.byType(Semantics)),
+          )
+          .any((widget) => widget.properties.selected == true),
+      isTrue,
     );
   });
 
@@ -147,13 +179,13 @@ void main() {
     await tester.pumpWidget(_app());
 
     await tester.scrollUntilVisible(
-      find.widgetWithText(OutlinedButton, 'CUSTOM ROLEPLAY'),
+      find.widgetWithText(OutlinedButton, 'Write your own'),
       300,
       scrollable: find.byType(Scrollable).first,
     );
     final Finder customButton = find.widgetWithText(
       OutlinedButton,
-      'CUSTOM ROLEPLAY',
+      'Write your own',
     );
     await Scrollable.ensureVisible(
       tester.element(customButton),

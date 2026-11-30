@@ -526,10 +526,6 @@ class AppCopy {
       isKorean ? '이 중 하나로 시도해 보세요' : 'Try one of these';
   String get chooseSituationTitle =>
       isKorean ? '상황을 골라 보세요' : 'Choose a situation';
-  String get chooseSituationDescription => isKorean
-      ? '연습하려는 상황을 선택하거나 직접 만들어요'
-      : 'Choose a situation to practice, or create your own.';
-  String get customRoleplayLabel => isKorean ? '직접 역할극 만들기' : 'CUSTOM ROLEPLAY';
   String get customRoleplaySemanticLabel => isKorean
       ? '직접 입력하는 역할극 상황 또는 내 역할'
       : 'Custom roleplay situation or your role';

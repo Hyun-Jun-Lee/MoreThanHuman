@@ -117,6 +117,7 @@ class _RoleplaySetupScreenState extends ConsumerState<RoleplaySetupScreen> {
         children: <Widget>[
           if (targetLanguage == LearningLanguageCode.en)
             AccentSelector(
+              sectionHeading: true,
               value: _ttsAccent,
               onChanged: startState.isStarting
                   ? null
@@ -128,14 +129,6 @@ class _RoleplaySetupScreenState extends ConsumerState<RoleplaySetupScreen> {
             textAlign: TextAlign.center,
             style: AppTypography.headlineLg.copyWith(
               color: Theme.of(context).colorScheme.onSurface,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Text(
-            copy.chooseSituationDescription,
-            textAlign: TextAlign.center,
-            style: AppTypography.body.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
           if (startState.failureReason != null) ...<Widget>[
@@ -153,7 +146,7 @@ class _RoleplaySetupScreenState extends ConsumerState<RoleplaySetupScreen> {
               controller.enableCustomMode();
             },
             icon: const Icon(Icons.edit_note_rounded),
-            label: Text(copy.customRoleplayLabel),
+            label: Text(copy.directInputLabel),
           ),
           if (state.isCustomMode) ...<Widget>[
             const SizedBox(height: AppSpacing.md),

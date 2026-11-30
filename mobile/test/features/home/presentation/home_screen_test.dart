@@ -136,6 +136,7 @@ void main() {
       expect(find.text('대화권 10회 · 대화창 슬롯 1개'), findsOneWidget);
       expect(find.text('현재 계정 잔액'), findsOneWidget);
       expect(find.text('잔액과 상품 보기'), findsOneWidget);
+      expect(find.text('대화 상점'), findsNothing);
       expect(
         tester
             .getSize(find.byKey(const ValueKey('profile-plan-action')))
@@ -164,6 +165,7 @@ void main() {
     );
     expect(find.text('Account balance'), findsOneWidget);
     expect(find.text('Balance and products'), findsOneWidget);
+    expect(find.text('Conversation store'), findsNothing);
     expect(find.text('Learn English in Korean'), findsOneWidget);
     expect(find.text('Learn Korean in English'), findsOneWidget);
     expect(find.text('SHOW MORE'), findsNothing);
@@ -473,7 +475,7 @@ void main() {
 
     expect(find.byIcon(Icons.menu_rounded), findsNothing);
 
-    expect(find.text('Account'), findsOneWidget);
+    expect(find.text('Account'), findsNothing);
     expect(find.text('CANCEL'), findsNothing);
     expect(find.text('Learner Kim'), findsOneWidget);
     expect(find.text('Profile and nickname'), findsNothing);
@@ -484,7 +486,7 @@ void main() {
     expect(accountName.overflow, TextOverflow.ellipsis);
     expect(find.text('Log out'), findsOneWidget);
     expect(find.text('Delete account'), findsOneWidget);
-    expect(find.text('Language settings'), findsOneWidget);
+    expect(find.text('Language settings'), findsNothing);
     expect(find.text('App language'), findsNothing);
     expect(find.text('Language used for menus and guidance'), findsNothing);
     expect(find.text('Applies to new conversations.'), findsOneWidget);
@@ -528,7 +530,8 @@ void main() {
     expect(find.text('한국어로 영어 공부하기'), findsOneWidget);
     expect(find.text('영어로 한국어 공부하기'), findsOneWidget);
     expect(find.text('로그아웃'), findsOneWidget);
-    expect(find.text('언어 설정'), findsOneWidget);
+    expect(find.text('언어 설정'), findsNothing);
+    expect(find.text('계정'), findsNothing);
     expect(find.text('앱 언어'), findsNothing);
     expect(find.text('메뉴와 안내에 사용하는 언어'), findsNothing);
     expect(find.text('새로 시작하는 대화에 적용돼요.'), findsOneWidget);

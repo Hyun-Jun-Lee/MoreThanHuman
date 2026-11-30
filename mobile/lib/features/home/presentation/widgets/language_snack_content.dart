@@ -1,6 +1,7 @@
 import 'package:curitalk/app/theme/tokens/tokens.dart';
 import 'package:curitalk/features/home/domain/language_snack.dart';
 import 'package:flutter/material.dart';
+import 'package:text_ko/text_ko.dart';
 
 String snackRegisterLabel(String label, bool korean) {
   if (!korean) return label;
@@ -31,6 +32,11 @@ class LanguageSnackContent extends StatelessWidget {
             .map(
               (item) => _Core(
                 item: item,
+                labelFontSize:
+                    snack.contentType == 'register_contrast' ||
+                        snack.contentType == 'regional_variant'
+                    ? 15
+                    : 14,
                 label: item.label == null
                     ? null
                     : snack.contentType == 'register_contrast'
@@ -39,22 +45,17 @@ class LanguageSnackContent extends StatelessWidget {
               ),
             )
             .toList();
+        final examples = snack.items
+            .where((item) => item.example != null)
+            .toList();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (snack.payload case RegisterPayload(:final situation)) ...[
-              Text(situation, style: AppTypography.bodySm),
-              const SizedBox(height: AppSpacing.md),
-            ],
-            if (snack.payload case CollocationPayload(:final headword)) ...[
-              Text(
-                '${korean ? '중심 단어' : 'Headword'} · $headword',
-                style: AppTypography.label,
-              ),
-              const SizedBox(height: AppSpacing.md),
-            ],
             if (snack.meaning != null) ...[
-              Text(snack.meaning!, style: AppTypography.bodySm),
+              Text(
+                snack.meaning!,
+                style: AppTypography.bodySm.copyWith(fontSize: 14),
+              ),
               const SizedBox(height: AppSpacing.md),
             ],
             if (cores.length == 2 && sideBySide)
@@ -67,50 +68,47 @@ class LanguageSnackContent extends StatelessWidget {
                 ],
               )
             else
-              ...cores.expand(
-                (core) => [core, const SizedBox(height: AppSpacing.md)],
+              for (var index = 0; index < cores.length; index++) ...[
+                if (index > 0) const SizedBox(height: AppSpacing.md),
+                cores[index],
+              ],
+            if (examples.isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.only(top: 20, bottom: AppSpacing.xs),
+                child: Text(
+                  korean ? '이렇게 써요' : 'In conversation',
+                  style: AppTypography.label.copyWith(fontSize: 15),
+                ),
               ),
-            if (snack.items.any((item) => item.example != null)) ...[
-              const Divider(height: 24),
-              Text(
-                korean ? '이렇게 써요' : 'In conversation',
-                style: AppTypography.label,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              for (final item in snack.items)
-                if (item.example != null) ...[
-                  if (!idiom) Text(item.expression, style: AppTypography.label),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(item.example!, style: AppTypography.bodySm),
-                  if (item.exampleTranslation != null) ...[
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      item.exampleTranslation!,
-                      style: AppTypography.bodySm.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
+              for (final (index, item) in examples.indexed) ...[
+                if (index > 0) const SizedBox(height: AppSpacing.lg),
+                _HighlightedExample(
+                  example: item.example!,
+                  expression: item.expression,
+                ),
+                if (item.exampleTranslation != null) ...[
+                  const SizedBox(height: AppSpacing.xxs),
+                  Text(
+                    item.exampleTranslation!,
+                    style: AppTypography.bodySm.copyWith(
+                      fontSize: 14,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
-                  ],
-                  const SizedBox(height: AppSpacing.lg),
+                  ),
                 ],
+              ],
+              if (idiom) const SizedBox(height: AppSpacing.lg),
             ],
-            if (snack.payload case IdiomaticPayload(
-              :final item,
-              :final literalMeaning,
-            )) ...[
+            if (snack.payload case IdiomaticPayload(:final item)) ...[
               Text(
                 korean ? '언제 쓰나요?' : 'When to use it',
-                style: AppTypography.label,
+                style: AppTypography.label.copyWith(fontSize: 15),
               ),
               const SizedBox(height: AppSpacing.xs),
-              Text(item.usage!, style: AppTypography.bodySm),
-              const SizedBox(height: AppSpacing.md),
               Text(
-                korean ? '말 그대로 풀면' : 'Literally',
-                style: AppTypography.label,
+                item.usage!,
+                style: AppTypography.bodySm.copyWith(fontSize: 14),
               ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(literalMeaning, style: AppTypography.bodySm),
             ],
           ],
         );
@@ -119,10 +117,58 @@ class LanguageSnackContent extends StatelessWidget {
   }
 }
 
+class _HighlightedExample extends StatelessWidget {
+  const _HighlightedExample({required this.example, required this.expression});
+
+  final String example;
+  final String expression;
+
+  @override
+  Widget build(BuildContext context) {
+    final matches = RegExp(
+      RegExp.escape(expression),
+      caseSensitive: false,
+    ).allMatches(example);
+    final wordCharacter = RegExp(r'[\p{L}\p{N}]', unicode: true);
+    final spans = <TextSpan>[];
+    var position = 0;
+    for (final match in matches) {
+      if (match.start > 0 &&
+          wordCharacter.hasMatch(expression[0]) &&
+          wordCharacter.hasMatch(example[match.start - 1])) {
+        continue;
+      }
+      if (match.end < example.length &&
+          wordCharacter.hasMatch(expression[expression.length - 1]) &&
+          wordCharacter.hasMatch(example[match.end])) {
+        continue;
+      }
+      if (match.start > position) {
+        spans.add(TextSpan(text: example.substring(position, match.start)));
+      }
+      spans.add(
+        TextSpan(
+          text: example.substring(match.start, match.end),
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      );
+      position = match.end;
+    }
+    if (position < example.length) {
+      spans.add(TextSpan(text: example.substring(position)));
+    }
+    return Text.rich(
+      TextSpan(children: spans),
+      style: AppTypography.bodySm.copyWith(fontSize: 14),
+    );
+  }
+}
+
 class _Core extends StatelessWidget {
-  const _Core({required this.item, this.label});
+  const _Core({required this.item, this.label, this.labelFontSize = 14});
   final SnackExpression item;
   final String? label;
+  final double labelFontSize;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -136,13 +182,25 @@ class _Core extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (label != null) ...[
-          Text(label!, style: AppTypography.label),
+          Text(
+            label!,
+            style: AppTypography.label.copyWith(fontSize: labelFontSize),
+          ),
           const SizedBox(height: AppSpacing.xs),
         ],
-        Text(item.expression, style: AppTypography.headlineMd),
+        Text(
+          item.expression,
+          style: AppTypography.headlineMd.copyWith(fontSize: 24),
+        ),
         if (item.meaning ?? item.usage case final String detail) ...[
           const SizedBox(height: AppSpacing.sm),
-          Text(detail, style: AppTypography.bodySm),
+          TextKo(
+            detail,
+            wordBreak: TextKoWordBreak.keepAll,
+            softWrap: true,
+            overflow: TextOverflow.visible,
+            style: AppTypography.bodySm.copyWith(fontSize: 14),
+          ),
         ],
       ],
     ),
