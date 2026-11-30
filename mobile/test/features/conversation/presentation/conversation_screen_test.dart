@@ -49,7 +49,7 @@ void main() {
           .read(conversationControllerProvider('conversation-id').notifier)
           .send('Next');
       expect(repository.sentTextTurns, ['Next']);
-      repository.readResult.complete(false);
+      repository.readResult.complete(0);
       await tester.pumpAndSettle();
     },
   );
@@ -1049,11 +1049,11 @@ class _BadgeStorage implements SecureStorageBackend {
 class _ReadingRepository extends _FakeConversationRepository
     implements UnreadConversationRepository {
   final readIds = <String>[];
-  final readResult = Completer<bool>();
+  final readResult = Completer<int>();
   @override
-  Future<bool> hasUnreadReplies() async => false;
+  Future<int> unreadReplyCount() async => 0;
   @override
-  Future<bool> markRepliesRead(String id, List<String> ids) {
+  Future<int> markRepliesRead(String id, List<String> ids) {
     readIds.addAll(ids);
     return readResult.future;
   }

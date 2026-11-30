@@ -143,8 +143,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(copy.deleteAccountLabel),
-        content: Text(copy.deleteAccountWarning),
+        title: Text(copy.deleteGuestDataLabel),
+        content: Text(copy.deleteGuestDataWarning),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -153,7 +153,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             child: Text(
-              copy.deleteAccountLabel,
+              copy.deleteGuestDataLabel,
               style: TextStyle(
                 color: Theme.of(dialogContext).colorScheme.error,
               ),
@@ -300,7 +300,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     onPressed: auth.isLoading || _isDeletingGuest
                         ? null
                         : _deleteGuestData,
-                    child: Text(appCopy.deleteAccountLabel),
+                    child: Text(appCopy.deleteGuestDataLabel),
                   ),
                 ),
               ],

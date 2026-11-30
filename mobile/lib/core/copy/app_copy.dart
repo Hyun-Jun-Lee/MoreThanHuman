@@ -397,6 +397,11 @@ class AppCopy {
       isKorean ? '새로 시작하는 대화에 적용돼요.' : 'Applies to new conversations.';
   String get logOutLabel => isKorean ? '로그아웃' : 'Log out';
   String get deleteAccountLabel => isKorean ? '계정 삭제' : 'Delete account';
+  String get deleteGuestDataLabel =>
+      isKorean ? '게스트 정보 삭제' : 'Delete guest data';
+  String get deleteGuestDataWarning => isKorean
+      ? '게스트 정보와 대화·학습 기록이 영구적으로 삭제돼요. 다시 시작해도 이 기록은 복구되지 않아요.'
+      : 'Your guest data and learning history will be permanently deleted. Starting again will not restore this history.';
   String get deleteAccountWarning => isKorean
       ? '계정과 대화·학습 기록이 영구적으로 삭제돼요. 재가입해도 이 기록은 복구되지 않아요.'
       : 'Your account and learning history will be permanently deleted. Rejoining will not restore this history.';

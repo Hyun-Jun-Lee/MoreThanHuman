@@ -1,12 +1,12 @@
-# iOS Unread Reply Badge v1.2 — REVIEW
+# iOS Unread Reply Badge v1.3 — REVIEW
 
-> 갱신: 2026-11-27 · 구현·자동 테스트·시뮬레이터 빌드 확인, 자동 회귀 보강 완료·사용자 수동 출시 검증 대기
+> 갱신: 2026-11-30 · 아이콘 배지를 미확인 답변 개수로 변경·사용자 수동 출시 검증 대기
 
 ## 서버
 
 - `messages.read_at`은 nullable UTC 시각이에요. 기존 assistant 행은 migration `20261126_0002`에서 `created_at`으로 채우며 새 assistant 행은 null이에요. 사용자 메시지는 집계하지 않아요.
-- `GET /api/conversations/unread/`는 Bearer 인증 후 `{success:true,data:{has_unread:bool}}`을 반환해요. 회원·관리자의 모든 소유 대화를 집계하고 슬롯·잔액·전송 가능 여부로 제한하지 않아요. 게스트는 항상 false예요.
-- `POST /api/conversations/{id}/read/`는 `{message_ids:[UUID]}`를 받아요. 한 번에 1개부터 100개까지 허용하고, 본인 소유 대화의 명시된 assistant 메시지만 멱등하게 읽음으로 바꿔요. 타 계정 대화는 404, 잠긴 게스트 대화는 409예요. 타 대화 ID·사용자 메시지 ID는 무시해요. 성공 응답은 갱신된 전역 `has_unread`예요.
+- `GET /api/conversations/unread/`는 Bearer 인증 후 `{success:true,data:{unread_count:int}}`를 반환해요. 회원·관리자의 모든 소유 대화에 있는 미확인 assistant 메시지 수를 집계하고 슬롯·잔액·전송 가능 여부로 제한하지 않아요. 게스트는 항상 0이에요.
+- `POST /api/conversations/{id}/read/`는 `{message_ids:[UUID]}`를 받아요. 한 번에 1개부터 100개까지 허용하고, 본인 소유 대화의 명시된 assistant 메시지만 멱등하게 읽음으로 바꿔요. 타 계정 대화는 404, 잠긴 게스트 대화는 409예요. 타 대화 ID·사용자 메시지 ID는 무시해요. 성공 응답은 갱신된 전역 `unread_count`예요.
 - 읽음은 AI 처리 동의·배지 사용 여부와 독립적이에요. 게스트도 열람 가능한 답변은 읽음으로 기록하므로 회원 전환 후 이미 본 답변이 배지를 만들지 않아요.
 
 ## Flutter
@@ -21,7 +21,7 @@
 ## 회원 선택과 iOS
 
 - 회원 홈의 개인정보 안내·필수 닉네임 이후 별도 배지 선택을 표시해요. 선택은 기기 저장소의 회원 ID별로 저장하고 회원 프로필에서 학습 언어와 같은 카드·분할 선택 UI로 사용/사용 안 함을 추가 앱 팝업 없이 즉시 변경해요. 미결정 OS 권한 요청과 거부 시 설정 안내는 유지해요. 게스트는 선택·설정·권한 요청 대상이 아니에요.
-- iOS 16 이상에서만 `com.morethanhuman.curitalk/badge` MethodChannel을 사용해요. `status`, `request`, `set`(0/1), `settings`를 제공해요. 권한은 `.badge`만 요청하고 배너·소리·원격 푸시는 추가하지 않아요.
+- iOS 16 이상에서만 `com.morethanhuman.curitalk/badge` MethodChannel을 사용해요. `status`, `request`, `set`(0 이상의 정수), `settings`를 제공해요. 권한은 `.badge`만 요청하고 배너·소리·원격 푸시는 추가하지 않아요.
 - 미결정 권한은 사용자가 사용을 선택했을 때만 요청해요. 거부 상태에서는 시스템 설정 진입을 안내하고 창을 재요청하지 않아요. Android·iOS 15에서는 미지원이에요.
 - 앱 실행·복귀·답변 완료·읽음·삭제·계정 변경에 동기화해요. 앱 종료 중 실시간 갱신과 다기기 동기화는 범위 밖이에요.
 
@@ -31,7 +31,7 @@
 
 | 사용자 담당 항목 | 기록할 증거 | 상태 |
 |---|---|---|
-| iOS 16 이상 실기기 | 기기·OS·빌드, 허용/거부/설정 해제·재로그인·앱 복귀·아이콘 1/0 결과 | 대기 |
+| iOS 16 이상 실기기 | 기기·OS·빌드, 허용/거부/설정 해제·재로그인·앱 복귀·아이콘 2 이상/1/0 결과 | 대기 |
 | 실제 대화 지연 | 같은 환경의 변경 전후 첫 텍스트·첫 음성 반복 측정, 지연/실패 주입 결과 | 대기 |
 | DB 마이그레이션 | 대상 환경·revision·백업, 기존 답변 읽음 이관·신규 답변 미확인 확인 | 대기 |
 
@@ -40,6 +40,7 @@
 
 ## 자동 검증 기록
 
+- 2026-11-30 개수 표시: 백엔드 전체 541 passed·11 skipped, Flutter 전체 506 passed, `flutter analyze --no-pub` 문제 없음, iOS 시뮬레이터 Runner.app 빌드 성공. 여러 대화의 메시지 합계·읽음 후 감소·지연 응답 무효화·로그아웃 지우기를 검증했어요.
 - 전체 백엔드: 408 passed, 10 skipped (격리 DB 등 선택적 검증).
 - 전체 Flutter: 453 passed (2026-11-26 최종 실행). 기존 결제 안내 기대값을 현재 `conversation credits` 문구와 일치시켰어요.
 - `flutter analyze --no-pub`: No issues found.

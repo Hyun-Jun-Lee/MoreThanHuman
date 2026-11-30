@@ -94,8 +94,8 @@ abstract interface class ConversationDeletionRepository {
 }
 
 abstract interface class UnreadConversationRepository {
-  Future<bool> hasUnreadReplies();
-  Future<bool> markRepliesRead(String conversationId, List<String> messageIds);
+  Future<int> unreadReplyCount();
+  Future<int> markRepliesRead(String conversationId, List<String> messageIds);
 }
 
 abstract interface class SuggestedConversationRepository {

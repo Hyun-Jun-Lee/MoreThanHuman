@@ -37,19 +37,19 @@ def records():
 def test_only_explicit_owned_assistant_ids_are_read_and_repeat_is_idempotent(records):
     repo, owner, conversation, (reply, user, foreign) = records
     assert reply.read_at is None
-    assert repo.has_unread_replies(owner.id)
+    assert repo.unread_reply_count(owner.id) == 1
     repo.mark_replies_read(conversation.id, owner.id, [reply.id, user.id, foreign.id])
     repo.db.refresh(reply)
     first_read = reply.read_at
     assert first_read is not None
-    assert not repo.has_unread_replies(owner.id)
+    assert repo.unread_reply_count(owner.id) == 0
     assert user.read_at is None and foreign.read_at is None
     new_reply = MessageModel(id=str(uuid4()), conversation_id=conversation.id, role=MessageRole.ASSISTANT, content='new')
     repo.save_message(new_reply)
     repo.mark_replies_read(conversation.id, owner.id, [reply.id])
     repo.db.refresh(reply)
     assert reply.read_at == first_read
-    assert repo.has_unread_replies(owner.id)
+    assert repo.unread_reply_count(owner.id) == 1
     with pytest.raises(NotFoundException):
         repo.mark_replies_read(conversation.id, 'other-account', [reply.id])
 
@@ -58,7 +58,7 @@ def test_guest_exclusion_conversion_and_member_slot_independence(records):
     repo, owner, conversation, (reply, _, _) = records
     owner.is_guest = True
     repo.db.commit()
-    assert not repo.has_unread_replies(owner.id)
+    assert repo.unread_reply_count(owner.id) == 0
     repo.mark_replies_read(conversation.id, owner.id, [reply.id])
     repo.db.refresh(reply)
     assert reply.read_at is not None
@@ -70,9 +70,29 @@ def test_guest_exclusion_conversion_and_member_slot_independence(records):
         repo.mark_replies_read(conversation.id, owner.id, [new_reply.id])
     owner.is_guest = False
     repo.db.commit()
-    assert repo.has_unread_replies(owner.id)
+    assert repo.unread_reply_count(owner.id) == 1
     repo.mark_replies_read(conversation.id, owner.id, [new_reply.id])
-    assert not repo.has_unread_replies(owner.id)
+    assert repo.unread_reply_count(owner.id) == 0
+
+
+def test_unread_count_sums_messages_across_owned_conversations(records):
+    repo, owner, first_conversation, (first_reply, _, _) = records
+    second_conversation = ConversationModel(id=str(uuid4()), user_id=owner.id)
+    repo.db.add(second_conversation)
+    repo.db.flush()
+    second_replies = [MessageModel(
+        id=str(uuid4()), conversation_id=second_conversation.id,
+        role=MessageRole.ASSISTANT, content='reply',
+    ) for _ in range(2)]
+    repo.db.add_all(second_replies)
+    repo.db.commit()
+
+    assert repo.unread_reply_count(owner.id) == 3
+    repo.mark_replies_read(second_conversation.id, owner.id, [second_replies[0].id])
+    assert repo.unread_reply_count(owner.id) == 2
+    repo.mark_replies_read(first_conversation.id, owner.id, [first_reply.id])
+    repo.mark_replies_read(second_conversation.id, owner.id, [second_replies[1].id])
+    assert repo.unread_reply_count(owner.id) == 0
 
 
 def test_api_requires_auth_validates_ids_and_preserves_ownership(records):
@@ -100,13 +120,13 @@ def test_api_requires_auth_validates_ids_and_preserves_ownership(records):
         with TestClient(app) as client:
             assert client.get('/api/conversations/unread/').status_code in (401, 403)
             app.dependency_overrides[get_current_user] = lambda: owner
-            assert client.get('/api/conversations/unread/').json()['data'] == {'has_unread': True}
+            assert client.get('/api/conversations/unread/').json()['data'] == {'unread_count': 1}
             path = f'/api/conversations/{conversation.id}/read/'
             assert client.post(path, json={'message_ids': []}).status_code == 422
             assert client.post(path, json={'message_ids': ['invalid']}).status_code == 422
             assert client.post(path, json={'message_ids': [reply.id] * 101}).status_code == 422
-            assert client.post(path, json={'message_ids': [foreign.id]}).json()['data']['has_unread']
-            assert not client.post(path, json={'message_ids': [reply.id]}).json()['data']['has_unread']
+            assert client.post(path, json={'message_ids': [foreign.id]}).json()['data']['unread_count'] == 1
+            assert client.post(path, json={'message_ids': [reply.id]}).json()['data']['unread_count'] == 0
     engine.dispose()
 
 

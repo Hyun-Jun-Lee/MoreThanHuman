@@ -16,26 +16,28 @@ class ApiConversationRepository
   final ApiClient apiClient;
 
   @override
-  Future<bool> hasUnreadReplies() async => (await apiClient.get<bool>(
+  Future<int> unreadReplyCount() async => (await apiClient.get<int>(
     'conversations/unread/',
-    decodeData: _decodeUnread,
+    decodeData: _decodeUnreadCount,
   )).data;
 
   @override
-  Future<bool> markRepliesRead(
+  Future<int> markRepliesRead(
     String conversationId,
     List<String> messageIds,
-  ) async => (await apiClient.post<bool>(
+  ) async => (await apiClient.post<int>(
     'conversations/$conversationId/read/',
     data: {'message_ids': messageIds},
-    decodeData: _decodeUnread,
+    decodeData: _decodeUnreadCount,
   )).data;
 
-  static bool _decodeUnread(Object? value) {
-    if (value is! Map || value['has_unread'] is! bool) {
-      throw const FormatException('Invalid unread reply state.');
+  static int _decodeUnreadCount(Object? value) {
+    if (value is! Map ||
+        value['unread_count'] is! int ||
+        (value['unread_count'] as int) < 0) {
+      throw const FormatException('Invalid unread reply count.');
     }
-    return value['has_unread'] as bool;
+    return value['unread_count'] as int;
   }
 
   @override

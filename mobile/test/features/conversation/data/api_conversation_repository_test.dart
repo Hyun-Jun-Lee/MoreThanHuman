@@ -8,14 +8,14 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('unread read API sends explicit IDs and decodes global state', () async {
+  test('unread read API sends explicit IDs and decodes global count', () async {
     final adapter = _ConversationHttpClientAdapter();
     final repository = _repository(adapter);
-    expect(await repository.hasUnreadReplies(), true);
+    expect(await repository.unreadReplyCount(), 3);
     expect(adapter.lastRequest?.uri.path, '/api/conversations/unread/');
     expect(
       await repository.markRepliesRead('conversation-id', ['reply-id']),
-      false,
+      2,
     );
     expect(
       adapter.lastRequest?.uri.path,
@@ -224,8 +224,8 @@ class _ConversationHttpClientAdapter implements HttpClientAdapter {
     requests.add(options);
     final String path = options.uri.path;
     final Map<String, dynamic> data = switch (path) {
-      '/api/conversations/unread/' => {'has_unread': true},
-      '/api/conversations/conversation-id/read/' => {'has_unread': false},
+      '/api/conversations/unread/' => {'unread_count': 3},
+      '/api/conversations/conversation-id/read/' => {'unread_count': 2},
       '/api/conversations/start/free-chat/suggested/' => <String, dynamic>{
         'conversation_id': 'conversation-id',
         'assistant_message_id': 'assistant-message-id',

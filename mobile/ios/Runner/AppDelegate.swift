@@ -42,8 +42,8 @@ import UserNotifications
           }
         }
       case "set":
-        guard let count = call.arguments as? Int, count == 0 || count == 1 else {
-          result(FlutterError(code: "BADGE_COUNT", message: "Expected 0 or 1", details: nil)); return
+        guard let count = call.arguments as? Int, count >= 0 else {
+          result(FlutterError(code: "BADGE_COUNT", message: "Expected a non-negative integer", details: nil)); return
         }
         center.setBadgeCount(count) { error in
           DispatchQueue.main.async {

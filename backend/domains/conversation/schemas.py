@@ -24,7 +24,7 @@ class ReadRepliesRequest(BaseModel):
 
 
 class UnreadReplies(BaseModel):
-    has_unread: bool
+    unread_count: int = Field(ge=0)
 
 
 class StartFreeChatRequest(BaseModel):

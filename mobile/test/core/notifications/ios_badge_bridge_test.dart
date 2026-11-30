@@ -27,14 +27,14 @@ void main() {
         .setMockMethodCallHandler(channel, null);
   });
   test(
-    'permission read does not request and native writes carry only 0 or 1',
+    'permission read does not request and native writes carry reply counts',
     () async {
       expect(await bridge.permission(), BadgePermission.notDetermined);
       expect(calls.map((c) => c.method), ['status']);
       expect(await bridge.permission(request: true), BadgePermission.allowed);
-      await bridge.setCount(1);
+      await bridge.setCount(3);
       await bridge.setCount(0);
-      expect(calls.skip(2).map((c) => c.arguments), [1, 0]);
+      expect(calls.skip(2).map((c) => c.arguments), [3, 0]);
     },
   );
   test('Android avoids the native channel', () async {

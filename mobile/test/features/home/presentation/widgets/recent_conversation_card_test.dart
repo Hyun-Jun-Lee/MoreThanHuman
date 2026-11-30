@@ -115,21 +115,23 @@ void main() {
     final text = tester.widget<Text>(titleFinder);
     expect(text.data?.replaceAll('\u2060', ''), '내가 배우고\n싶은 새로운\n기술');
     expect(text.semanticsLabel, title);
-    expect(text.maxLines, 3);
+    expect(text.maxLines, 2);
+    expect(text.overflow, TextOverflow.ellipsis);
     final richText = find.descendant(
       of: titleFinder,
       matching: find.byType(RichText),
     );
     final paragraph = tester.renderObject<RenderParagraph>(richText);
     final rendered = paragraph.text.toPlainText();
-    final technology = rendered.indexOf('기\u2060술');
-    expect(technology, isNonNegative);
+    final visibleWord = rendered.indexOf('새\u2060로\u2060운');
+    expect(visibleWord, isNonNegative);
     expect(
       paragraph.getBoxesForSelection(
-        TextSelection(baseOffset: technology, extentOffset: technology + 1),
+        TextSelection(baseOffset: visibleWord, extentOffset: visibleWord + 1),
       ),
       isNotEmpty,
     );
+    expect(paragraph.didExceedMaxLines, isTrue);
     expect(tester.takeException(), isNull);
   });
 

@@ -66,15 +66,14 @@ class ConversationRepository:
             return True
         return self.db.query(ProfileModel.is_guest).filter_by(id=user_id).scalar() is True
 
-    def has_unread_replies(self, user_id: str) -> bool:
+    def unread_reply_count(self, user_id: str) -> int:
         """회원의 전체 소유 대화를 집계하며 잔액·슬롯은 검사하지 않아요."""
-        query = self.db.query(MessageModel.id).join(
+        return self.db.query(MessageModel.id).join(
             ConversationModel, MessageModel.conversation_id == ConversationModel.id,
         ).join(ProfileModel, ConversationModel.user_id == ProfileModel.id).filter(
             ProfileModel.id == user_id, ProfileModel.is_guest.is_(False),
             MessageModel.role == MessageRole.ASSISTANT, MessageModel.read_at.is_(None),
-        )
-        return self.db.query(query.exists()).scalar()
+        ).count()
 
     def unread_conversation_ids(self, user_id: str, conversation_ids: list[str]) -> set[str]:
         """목록 페이지의 회원 소유 대화만 한 번에 집계해요."""

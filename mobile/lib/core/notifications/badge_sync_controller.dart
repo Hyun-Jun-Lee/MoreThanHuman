@@ -127,10 +127,10 @@ class BadgeSyncController {
       }
       final repo = repository();
       if (repo is! UnreadConversationRepository) return;
-      final unread = await (repo as UnreadConversationRepository)
-          .hasUnreadReplies();
+      final count = await (repo as UnreadConversationRepository)
+          .unreadReplyCount();
       if (_valid(account, generation) && _mutations == 0) {
-        _write(unread ? 1 : 0, account, generation);
+        _write(count, account, generation);
       }
     } catch (_) {
       // 다음 앱 복귀·읽음·완료 이벤트에서 재시도해요.
@@ -144,7 +144,7 @@ class BadgeSyncController {
     _writes = _writes.then((_) async {
       if (!_valid(account, generation) ||
           !_allowed ||
-          (count == 1 && (!_member || !_enabled))) {
+          (count > 0 && (!_member || !_enabled))) {
         return;
       }
       try {
@@ -169,7 +169,7 @@ class BadgeSyncController {
     if (_mutations != 0) _needsFinalQuery = true;
     _mutations++;
     try {
-      final unread = await (repo as UnreadConversationRepository)
+      final count = await (repo as UnreadConversationRepository)
           .markRepliesRead(conversation, batch);
       if (account == _account) {
         done.addAll(batch);
@@ -178,7 +178,7 @@ class BadgeSyncController {
       if (_valid(account, generation) && _mutations == 1 && !_needsFinalQuery) {
         _dirty = _member && (!_enabled || !_allowed);
         if (_member && _enabled && _allowed) {
-          _write(unread ? 1 : 0, account, generation);
+          _write(count, account, generation);
         }
       } else {
         _dirty = true;

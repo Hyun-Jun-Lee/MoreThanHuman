@@ -155,7 +155,7 @@ class _RecentConversationCardState extends State<RecentConversationCard> {
                         child: Text(
                           wrapWordsInPairs(widget.title).textKoKeepAll(),
                           semanticsLabel: widget.title,
-                          maxLines: 3,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: AppTypography.headlineMd.copyWith(
                             color: Theme.of(context).colorScheme.onSurface,
