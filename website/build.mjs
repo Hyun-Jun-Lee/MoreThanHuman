@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('.', import.meta.url));
 const output = join(root, 'dist');
 const baseUrl = 'https://curitalk.app';
+const appStoreUrl = 'https://apps.apple.com/app/id6804221966';
 const email = 'tomatalk.support@gmail.com';
 const appleEula = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({
@@ -20,7 +21,7 @@ const copy = {
       eyebrow: 'AI 회화 학습 앱 · iOS',
       heading: '내가 고른 주제로,\n오늘도 한 문장.',
       intro: 'tomatalk은 관심 있는 주제로 AI와 대화하고, 상황별 역할극과 문법 피드백으로 연습을 이어가는 앱이에요.',
-      download: 'App Store에서 다운로드', coming: '출시 준비 중',
+      download: 'App Store에서 다운로드',
       explore: '앱 살펴보기',
       featureLabel: 'tomatalk에서 할 수 있는 일',
       featureHeading: '나의 관심사가\n대화 주제가 되요!',
@@ -77,7 +78,7 @@ const copy = {
       eyebrow: 'AI CONVERSATION APP · iOS',
       heading: 'Start with a topic\nyou care about.',
       intro: 'tomatalk lets you talk with AI about your interests, practice situational roleplays, and review grammar feedback.',
-      download: 'Download on the App Store', coming: 'Coming soon', explore: 'Explore the app',
+      download: 'Download on the App Store', explore: 'Explore the app',
       featureLabel: 'What you can do', featureHeading: 'Make today’s interests\ntoday’s practice.',
       features: [
         ['01', 'Talk about your interests', 'Choose a topic and start an open conversation with AI.', 'lime'],
@@ -195,12 +196,12 @@ function landing(locale, screenshots) {
     ? `<div class="preview-gallery">${screenshots.map((name, index) => `<figure class="preview-item"><figcaption>${escapeHtml(h.previewCaptions[index])}</figcaption><img src="/assets/screenshots/${locale}/${name}" alt="${escapeHtml(h.previewCaptions[index])}" width="1206" height="2622" loading="lazy"></figure>`).join('')}</div>`
     : `<div class="preview-pending"><img src="/assets/tomato-basket.png" alt="" width="80" height="75"><p>${h.previewPending}</p></div>`;
   return `<section class="hero section-wrap">
-    <div class="hero-copy"><span class="eyebrow">${h.eyebrow}</span><h1>${lineBreaks(h.heading)}</h1><p class="hero-intro">${h.intro}</p><div class="hero-actions"><button type="button" class="download-button" disabled aria-describedby="download-status">${h.download}</button><span id="download-status" class="coming-soon">${h.coming}</span></div><a class="text-link" href="#features">${h.explore}<span aria-hidden="true"> ↘</span></a></div>
+    <div class="hero-copy"><span class="eyebrow">${h.eyebrow}</span><h1>${lineBreaks(h.heading)}</h1><p class="hero-intro">${h.intro}</p><div class="hero-actions"><a class="download-button" href="${appStoreUrl}">${h.download}</a></div><a class="text-link" href="#features">${h.explore}<span aria-hidden="true"> ↘</span></a></div>
     <div class="hero-art" role="img" aria-label="${locale === 'ko' ? 'tomatalk 앱 아이콘' : 'tomatalk app icon'}"><div class="hero-icon-wrap"><img src="/assets/app-icon.png" alt="" width="1024" height="1024"></div></div>
   </section>
   <section class="feature-section section-wrap" id="features"><div class="section-heading"><span class="eyebrow">${h.featureLabel}</span><h2>${lineBreaks(h.featureHeading)}</h2></div><div class="feature-grid">${featureCards}</div></section>
   <section class="preview-section" id="preview"><div class="section-wrap"><div class="section-heading preview-heading"><div><span class="eyebrow">${h.previewLabel}</span><h2>${lineBreaks(h.previewHeading)}</h2></div><p>${screenshots.length ? h.previewIntro : h.previewIntroPending}</p></div>${preview}</div></section>
-  <section class="closing-section section-wrap"><h2>${lineBreaks(h.closing)}</h2><div><button type="button" class="download-button" disabled aria-describedby="closing-download-status">${h.download}</button><span id="closing-download-status" class="coming-soon">${h.coming}</span></div></section>`;
+  <section class="closing-section section-wrap"><h2>${lineBreaks(h.closing)}</h2><div><a class="download-button" href="${appStoreUrl}">${h.download}</a></div></section>`;
 }
 
 function support(locale) {
