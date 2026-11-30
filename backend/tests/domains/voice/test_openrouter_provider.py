@@ -85,7 +85,7 @@ async def test_openrouter_synthesize_speech_uses_audio_speech_endpoint(monkeypat
     monkeypatch.setattr(openrouter_provider_module.settings, "openrouter_api_key", "test-key")
     monkeypatch.setattr(openrouter_provider_module.settings, "tts_model", "microsoft/mai-voice-2.1-flash")
     monkeypatch.setattr(openrouter_provider_module.settings, "tts_voice", "en-US-Harper:MAI-Voice-2.1-Flash")
-    monkeypatch.setattr(openrouter_provider_module.settings, "tts_speed", 0.8)
+    monkeypatch.setattr(openrouter_provider_module.settings, "tts_speed", 0.9)
     monkeypatch.setattr(openrouter_provider_module.settings, "tts_response_format", "mp3")
 
     result = await OpenRouterVoiceProvider(fake_client).synthesize_speech(text="Welcome back.")
@@ -99,7 +99,7 @@ async def test_openrouter_synthesize_speech_uses_audio_speech_endpoint(monkeypat
         "voice": "en-US-Harper:MAI-Voice-2.1-Flash",
         "input": "Welcome back.",
         "response_format": "mp3",
-        "speed": 0.8,
+        "speed": 0.9,
         "provider": {"options": {"azure": {"style": "neutral"}}},
     }
 

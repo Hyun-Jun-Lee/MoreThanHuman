@@ -173,7 +173,7 @@ def test_tts_query_options_select_accent_and_speed_and_validate_bounds():
     default = client.get("/voice-profile")
     assert default.status_code == 200
     assert default.json()["voice"] == "en-US-Harper:MAI-Voice-2.1-Flash"
-    assert default.json()["speed"] == 0.8
+    assert default.json()["speed"] == 0.9
 
     selected = client.get("/voice-profile?tts_accent=au&tts_speed=1.25")
     assert selected.status_code == 200
