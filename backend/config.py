@@ -75,8 +75,8 @@ class Settings(BaseSettings):
     auto_create_tables: bool = False
 
     # 처리방침 버전은 안내 재확인에, AI 처리 버전은 AI 접근 동의에 사용해요.
-    privacy_policy_version: str = "2026-11-25"
-    ai_data_processing_version: str = "2026-11-23"
+    privacy_policy_version: str = "2026-12-01"
+    ai_data_processing_version: str = "2026-12-01"
     privacy_policy_url: str = "https://www.curitalk.app/privacy"
     privacy_policy_url_en: str = "https://www.curitalk.app/en/privacy"
     ai_consent_required: bool = True

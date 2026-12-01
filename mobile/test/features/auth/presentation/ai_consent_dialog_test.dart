@@ -3,6 +3,7 @@ import 'package:curitalk/features/language/language.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 void main() {
   test('AI consent selects the privacy URL for the app language', () {
@@ -40,6 +41,15 @@ void main() {
     expect(find.text('[Required] AI data processing'), findsOneWidget);
     expect(
       find.text(
+        'For AI conversations and speech processing, we send the following data through OpenRouter.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('- Conversation messages → Google'), findsOneWidget);
+    expect(find.text('- Recorded voice → OpenAI'), findsOneWidget);
+    expect(find.textContaining('Microsoft'), findsNothing);
+    expect(
+      find.text(
         'Without consent, AI conversations, speech processing and learning feedback are unavailable.',
       ),
       findsOneWidget,
@@ -58,6 +68,38 @@ void main() {
 
     expect(find.text('result:true'), findsOneWidget);
     expect(repository.acceptCalls, 1);
+  });
+  testWidgets('Korean notice names each recipient and data category', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(_ConsentRepository()),
+        ],
+        child: const MaterialApp(
+          locale: Locale('ko'),
+          supportedLocales: [Locale('ko'), Locale('en')],
+          localizationsDelegates: [
+            GlobalMaterialLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+          ],
+          home: _ConsentHarness(),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open AI'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('AI 대화와 음성 처리를 위해 아래 데이터를 OpenRouter를 거쳐 전송해요.'),
+      findsOneWidget,
+    );
+    expect(find.text('- 주고받은 대화 → Google'), findsOneWidget);
+    expect(find.text('- 녹음한 음성 → OpenAI'), findsOneWidget);
+    expect(find.textContaining('Microsoft'), findsNothing);
   });
   testWidgets(
     'save failure keeps the notice open and retries without granting access',

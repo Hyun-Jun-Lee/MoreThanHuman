@@ -228,6 +228,8 @@ module Auth {
 
 개인정보 안내·AI 처리 선택 v2 (2026-11-26): 게스트와 회원의 AI API 사용 조건은 현재 `ai_data_processing` 버전의 유효한 명시 동의예요. 개인정보처리방침 안내 확인은 `privacy_notice`로 별도 기록하며 그 자체로 AI 사용을 허용하지 않아요. 기존 `privacy_policy`와 `ai_data_processing` 수락 기록은 보존하고, 현재 버전의 기존 `privacy_policy` 수락은 안내 확인으로도 인정해요. 처리방침 버전만 바뀌면 안내만 다시 제공하고 기존 AI 동의는 유지해요. AI 처리 버전이 바뀌면 다시 동의해야 해요.
 
+2026-12-01 고지: AI 처리 동의 버전을 갱신해 기존 사용자도 OpenRouter 수신처와 전송 항목(대화·녹음 음성)을 확인하고 다시 선택하게 해요. 개인정보 처리방침 안내 버전도 같은 날짜로 갱신해요.
+
 | API | 계약 |
 |---|---|
 | `GET /api/auth/ai-notice` | 인증 없이 온보딩에 표시할 현재 `required_versions`, 한국어·영어 처리방침 URL을 반환해요. 사용자 정보를 포함하지 않으며 `accepted=false`, `notice_acknowledged=false`예요. |

@@ -150,6 +150,11 @@ class _AIConsentNoticeState extends State<_AIConsentNotice> {
                     ? copy.privacyNoticeDescription
                     : copy.aiConsentDescription,
               ),
+              if (notice != null && !notice.accepted) ...[
+                const SizedBox(height: 8),
+                Text('- ${copy.aiConsentConversationData}'),
+                Text('- ${copy.aiConsentVoiceData}'),
+              ],
               if (_busy)
                 const Padding(
                   padding: EdgeInsets.only(top: 16),

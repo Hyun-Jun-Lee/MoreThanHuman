@@ -449,8 +449,12 @@ class AppCopy {
       ? '동의하지 않으면 AI 대화, 음성 처리 및 학습 피드백 서비스를 이용할 수 없어요.'
       : 'Without consent, AI conversations, speech processing and learning feedback are unavailable.';
   String get aiConsentDescription => isKorean
-      ? '대화 내용과 음성 입력은 AI 답변, 음성 변환과 학습 피드백을 위해 외부 AI 서비스에 전달돼요. 자세한 처리 내용은 개인정보 처리방침에서 확인할 수 있어요. AI 대화 서비스를 이용하려면 데이터 처리 동의가 필요해요. 동의 전에도 홈과 기존 대화 내역은 확인할 수 있어요.'
-      : 'Conversation content and voice input are sent to external AI services for replies, speech processing and learning feedback. See the privacy policy for details. AI data processing consent is required to use AI conversations. You can still view Home and existing conversations before consenting.';
+      ? 'AI 대화와 음성 처리를 위해 아래 데이터를 OpenRouter를 거쳐 전송해요.'
+      : 'For AI conversations and speech processing, we send the following data through OpenRouter.';
+  String get aiConsentConversationData =>
+      isKorean ? '주고받은 대화 → Google' : 'Conversation messages → Google';
+  String get aiConsentVoiceData =>
+      isKorean ? '녹음한 음성 → OpenAI' : 'Recorded voice → OpenAI';
   String get privacyNoticeDescription => isKorean
       ? '업데이트된 개인정보 처리방침을 확인할 수 있어요. 기존 AI 데이터 처리 동의는 유지돼요.'
       : 'You can review the updated privacy policy. Your existing AI data processing consent remains valid.';
