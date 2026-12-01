@@ -1,6 +1,6 @@
 # Language Snacks API Contract
 
-> Status: REVIEW · Version: 2.30 · Updated: 2026-11-29
+> Status: REVIEW · Version: 2.31 · Updated: 2026-12-01
 
 외부 계약의 단일 기준은 [DSL Language Snack 모듈](../../docs/DSL.md#5-language-snack-모듈)이에요. CLI는 [README](../../README.md#스낵-콘텐츠-생성), 배포는 [운영 가이드](../../docs/OPERATIONS.md#언어-스낵-운영), 설정은 [환경변수](../../docs/ENVIRONMENT.md), 내부 상태·중복 검사는 [아키텍처](../architecture.md)를 참고해요.
 
@@ -11,6 +11,7 @@
 - GET v2는 Bearer profile.target_language 기준 published 12개(최대 30개)를 반환해요. `order=latest`가 기본이고 `order=random`은 전체 발행 목록에서 중복 없이 무작위 추출해요. `order=category_cycle`은 유형별 최대 ceil(limit/6)개를 무작위 선택한 뒤 여섯 유형 순서로 교차 반환해요.
 - Supabase 익명 게스트도 자신의 Bearer profile로 인앱 feed를 조회하고 회원과 같은 로컬 일일 스냅샷을 사용해요. 회원 전환이 같은 사용자 ID를 유지하면 캐시를 보존하고, 기존 계정으로 이전하면 회원 캐시를 우선해 게스트 캐시를 지워요.
 - POST/PATCH v2는 서버 운영 키로 보호하며 일반 학습자 앱에는 생성 기능·키를 넣지 않아요.
+- 관리자 웹의 별도 `PATCH /api/admin/catalog/snacks/{id}/`는 published·draft의 요약과 payload만 수정해요. 기존 유형·언어·identity와 표현 일치를 다시 검증하고 `knowledge_key`·생성 이력·발행 시각은 유지해요. `DELETE`는 published·draft를 archived로 변경해 이후 피드에서 제외해요. 두 쓰기는 공유 코드 세션·CSRF·목록 `version`을 요구하며 생성 CLI와 같은 잠금을 사용해요. 예약 상태는 관리자 화면에서 변경하지 않아요. 관리자 수정에는 LLM 의미·품질 심사를 다시 실행하지 않아요.
 - GET `/api/v2/language-snacks/basket-reset/`은 Bearer 사용자의 현재 학습 언어별 최신 `reset_id`를 반환해요. 기록이 없으면 null이에요. 같은 경로 POST는 운영 키로 보호하며 `{user_id, content_language}` 대상의 새 리셋 ID를 저장해요. 사용자·언어별 마지막 기록만 유지하며 일반 앱에는 운영 키를 넣지 않아요.
 - 백엔드 `profiles.snack_unlimited_replay_enabled`는 기본 false인 계정별 권한이에요. 관리자는 이 값과 관계없이 무제한 반복해요. 바구니 리셋 GET·POST 응답의 `unlimited_replay_enabled`에 대상 계정의 적용 권한을 담고, 일반 사용자가 이를 수정하는 API는 제공하지 않아요. 이전 서버의 응답에 필드가 없으면 앱은 false로 처리해요.
 - 정규화 identity UNIQUE와 전체 이력 기반 LLM 중복 검사, 자동 품질 검증을 통과해야 발행해요. 의미 중복 방지에 통계적 오차가 남아요.
@@ -28,7 +29,7 @@
 - 학습 언어 변경 시 즉시 재조회하고 언어별 캐시 키를 분리해요. 실패 시 해당 언어의 마지막 성공 목록만 사용해요.
 - Home 재진입·앱 복귀 후 5분 이상 경과했다면 목록을 재조회하되 이미 정한 당일 묶음은 유지해요. 당일 콘텐츠 열람은 네트워크를 호출하지 않아요.
 - 알려지지 않은 type/schema_version은 건너뛰고 손상된 기존 유형은 응답 실패로 취급해요.
-- 오프라인에 이미 저장된 발행 취소 카드를 서버에서 즉시 삭제할 수는 없어요.
+- 오프라인에 이미 저장된 발행 취소·수정 전 카드를 서버에서 즉시 삭제하거나 교체할 수는 없어요.
 
 ### 토마토 상호작용 v1 (2026-09-18 구현 결정)
 
@@ -49,6 +50,7 @@
 
 ## Change Log
 
+- 2026-12-01 v2.31: 관리자 웹에서 요약·본문 수정과 보관을 제공하고 생성 작업과 잠금을 공유해요. 구매 내역은 조회만 해요.
 - 2026-11-29 v2.30: 메인 카드의 한국어 설명을 어절 단위로 줄바꿈하고 지역 표현의 카드 위 설명은 14px, US·UK 라벨은 15px로 조정해요.
 - 2026-11-29 v2.29: 메인 카드 설명을 14px, 말투 카드 라벨을 15px로 조정하고 관용 표현의 직역 영역을 화면에서 제거해요.
 - 2026-11-29 v2.28: 상황에 맞는 말투의 카드 위 설명과 자연스러운 조합의 중심 단어 줄을 화면에서 제거해요.

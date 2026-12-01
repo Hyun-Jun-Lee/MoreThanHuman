@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 from sqlalchemy.orm import Session
 
 from config import get_settings
@@ -15,11 +15,17 @@ from domains.admin.access import (
 )
 from domains.admin.models import AdminAccessSessionModel
 from domains.admin.service import AdminEntitlementService
+from domains.admin.catalog import (
+    CatalogConflict, archive_snack, archive_topic, list_snacks, list_topics,
+    update_snack, update_topic,
+)
+from domains.language_snacks.lock import SnackError
 from domains.auth.models import ProfileModel
 from shared.types import SuccessResponse
 
 router = APIRouter(prefix="/api/admin/users", tags=["admin"])
 access_router = APIRouter(prefix="/api/admin/access", tags=["admin"])
+catalog_router = APIRouter(prefix="/api/admin/catalog", tags=["admin"])
 
 
 class AdminCodeRequest(BaseModel):
@@ -32,6 +38,26 @@ class ManualEntitlementRequest(BaseModel):
     request_id: UUID
     resource_kind: Literal['slots', 'turns']
     quantity: int = Field(gt=0)
+
+
+class TopicEditRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    expected_version: str = Field(pattern=r"^[0-9a-f]{64}$")
+    text: str
+    first_question: str | None
+    prep_card: dict | None
+
+
+class SnackEditRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    expected_version: str = Field(pattern=r"^[0-9a-f]{64}$")
+    knowledge_summary: str
+    payload: dict
+
+
+class ArchiveCatalogRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    expected_version: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
 def get_access_session(request: Request, db: Session = Depends(get_db)) -> AdminAccessSessionModel:
@@ -64,6 +90,108 @@ def require_admin_write(
 
 def get_admin_service(db: Session = Depends(get_db)) -> AdminEntitlementService:
     return AdminEntitlementService(db)
+
+
+@catalog_router.get("/topics/")
+def admin_topics(
+    _admin: Annotated[AdminAccessSessionModel, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+    native_language: Literal["en", "ko"] | None = None,
+    target_language: Literal["en", "ko"] | None = None,
+    archived: bool | None = None,
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+):
+    return SuccessResponse(data=list_topics(db, native_language=native_language,
+        target_language=target_language, archived=archived, limit=limit, offset=offset))
+
+
+@catalog_router.get("/snacks/")
+def admin_snacks(
+    _admin: Annotated[AdminAccessSessionModel, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+    content_language: Literal["en", "ko"] | None = None,
+    content_type: Literal["regional_variant", "usage_contrast", "homonym", "register_contrast", "collocation", "idiomatic_expression"] | None = None,
+    status: Literal["reserved", "draft", "published", "archived"] | None = None,
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+):
+    return SuccessResponse(data=list_snacks(db, content_language=content_language,
+        content_type=content_type, status=status, limit=limit, offset=offset))
+
+
+@catalog_router.patch("/topics/{topic_id}/")
+def edit_admin_topic(
+    topic_id: UUID,
+    payload: TopicEditRequest,
+    _admin: Annotated[AdminAccessSessionModel, Depends(require_admin_write)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    try:
+        result = update_topic(db, str(topic_id), expected_version=payload.expected_version,
+            text=payload.text, first_question=payload.first_question, prep_card=payload.prep_card)
+    except CatalogConflict as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    if result is None:
+        raise HTTPException(404, "주제를 찾을 수 없어요.")
+    return SuccessResponse(data=result)
+
+
+@catalog_router.delete("/topics/{topic_id}/")
+def delete_admin_topic(
+    topic_id: UUID,
+    payload: ArchiveCatalogRequest,
+    _admin: Annotated[AdminAccessSessionModel, Depends(require_admin_write)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    try:
+        result = archive_topic(db, str(topic_id), expected_version=payload.expected_version)
+    except CatalogConflict as exc:
+        raise HTTPException(409, str(exc)) from exc
+    if result is None:
+        raise HTTPException(404, "주제를 찾을 수 없어요.")
+    return SuccessResponse(data=result)
+
+
+@catalog_router.patch("/snacks/{snack_id}/")
+def edit_admin_snack(
+    snack_id: UUID,
+    payload: SnackEditRequest,
+    _admin: Annotated[AdminAccessSessionModel, Depends(require_admin_write)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    try:
+        result = update_snack(db, str(snack_id), expected_version=payload.expected_version,
+            knowledge_summary=payload.knowledge_summary, payload=payload.payload)
+    except CatalogConflict as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except ValidationError as exc:
+        raise HTTPException(422, "스낵 본문과 지식 식별자가 일치하는지 확인해 주세요.") from exc
+    except SnackError as exc:
+        raise HTTPException(exc.status_code, exc.code) from exc
+    if result is None:
+        raise HTTPException(404, "스낵을 찾을 수 없어요.")
+    return SuccessResponse(data=result)
+
+
+@catalog_router.delete("/snacks/{snack_id}/")
+def delete_admin_snack(
+    snack_id: UUID,
+    payload: ArchiveCatalogRequest,
+    _admin: Annotated[AdminAccessSessionModel, Depends(require_admin_write)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    try:
+        result = archive_snack(db, str(snack_id), expected_version=payload.expected_version)
+    except CatalogConflict as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except SnackError as exc:
+        raise HTTPException(exc.status_code, exc.code) from exc
+    if result is None:
+        raise HTTPException(404, "스낵을 찾을 수 없어요.")
+    return SuccessResponse(data=result)
 
 
 def _verify_code(
@@ -151,6 +279,18 @@ def get_entitlement(
     service: Annotated[AdminEntitlementService, Depends(get_admin_service)],
 ):
     return SuccessResponse(data=service.entitlement_detail(_target(service, user_id)))
+
+
+@router.get("/{user_id}/purchases/")
+def get_purchases(
+    user_id: UUID,
+    _admin: Annotated[AdminAccessSessionModel, Depends(require_admin)],
+    service: Annotated[AdminEntitlementService, Depends(get_admin_service)],
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+):
+    profile = _target(service, user_id)
+    return SuccessResponse(data=service.purchases(profile, limit=limit, offset=offset))
 
 
 @router.get("/{user_id}/manual-entitlement/history/")

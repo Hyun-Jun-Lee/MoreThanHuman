@@ -670,9 +670,24 @@ SSE는 `/api/conversations/messages/{id}/grammar-feedback/stream?token=<access_t
 
 `GET /api/admin/users/`는 `q, is_admin, limit, offset`으로 계정을 조회해요. 상세 `/{user_id}/entitlement/`는 현재 `effective`, 출처별 `credits`, 상품별 `purchases`와 `support_refund_eligible`을 반환해요. 지원 담당자가 거래를 구별할 수 있도록 인증된 관리자 응답에만 `transaction_id`와 `created_at`을 포함해요.
 
+관리자 웹의 조회 전용 목록은 모두 공유 코드 세션 쿠키를 요구하고 `limit=20`(1..100), `offset=0`(0 이상)으로 페이지를 이동해요. 응답 `data`는 `{results, total_count, limit, offset}`이며 사용자별 구매 목록에는 `user_id`, `effective`도 포함해요.
+
+| 메서드·경로 | 필터와 내용 |
+|---|---|
+| `GET /api/admin/catalog/topics/` | `native_language`, `target_language` (`en` 또는 `ko`), `archived` 선택 필터. 주차 제한 없이 전체 발행 주제를 발행 주차 내림차순으로 조회해요. `week_start`, `published_at`, `first_question`, `prep_card`, `has_preparation`, `archived_at`, `app_visible`, `version`을 포함해요. `app_visible`은 현재 모바일 목록과 동일하게 보관되지 않고 첫 질문이 공백이 아닐 때 true예요. |
+| `GET /api/admin/catalog/snacks/` | `content_language`, 여섯 `content_type`, `status=reserved|draft|published|archived` 선택 필터. 생성 시각 내림차순으로 조회하며 본문 `payload`, 발행 시각, `version`을 포함해요. |
+| `GET /api/admin/users/{user_id}/purchases/` | 사용자별 Apple 거래를 구매 시각 내림차순으로 조회해요. 거래 ID, 상품, 환경, 종류, 수량, 상태, 첫 사용 시각, `support_refund_eligible`과 현재 적용 권한을 포함해요. 없는 사용자는 404예요. |
+| `PATCH /api/admin/catalog/topics/{topic_id}/` | `{expected_version, text, first_question, prep_card}` 전체 입력. 준비 카드가 있으면 구조·언어를 검증하고 첫 질문을 첫 방향의 질문으로 동기화해요. 문구를 바꿀 때 카드를 그대로 두지 않아요. 카드가 없는 구형 주제는 학습 언어의 첫 질문을 입력해요. |
+| `DELETE /api/admin/catalog/topics/{topic_id}/` | `{expected_version}`를 받아 실제 행 삭제 대신 `archived_at`을 기록해 앱 목록·신규 시작에서 제외해요. 기존 대화·시작 기록은 유지해요. |
+| `PATCH /api/admin/catalog/snacks/{snack_id}/` | `{expected_version, knowledge_summary, payload}`를 받아 published·draft 카드의 본문을 기존 유형·언어·identity 기준으로 검증해 수정해요. identity·knowledge_key·생성 이력·발행 시각은 유지해요. |
+| `DELETE /api/admin/catalog/snacks/{snack_id}/` | `{expected_version}`로 published·draft 카드를 archived로 바꿔 새 피드에서 제외해요. reserved·이미 archived 카드는 관리자 화면에서 수정·보관하지 않아요. |
+
+관리자 웹은 `/admin/topics`, `/admin/snacks`, `/admin/users/{user_id}/purchases`에서 각 목록의 필터·이전/다음 페이지를 제공해요. 기존 모바일 주제 무작위 조회와 스낵 피드 조회는 변경하지 않아요.
+관리자 쓰기는 확인된 세션 쿠키와 `X-CSRF-Token`이 필요해요. 목록에서 받은 `version`이 최신 내용과 다르면 409, 없는 ID는 404, 입력 형식·주제 카드·스낵 본문이 유효하지 않으면 422예요. 스낵 쓰기는 기존 생성 작업과 같은 DB 잠금을 사용하며 잠금 충돌은 503이에요. 관리자 화면의 수정은 구조·언어·표현 일치를 검증하지만 생성 시의 LLM 의미·품질 심사를 다시 실행하지 않아요. 이미 기기에 저장된 주제 캐시·당일 스낵 스냅샷은 다음 갱신까지 이전 문구가 남을 수 있어요. Apple 구매 내역은 조회 전용이에요.
+
 `PUT /api/admin/users/{user_id}/manual-entitlement/`는 `{request_id: UUID, resource_kind: slots|turns, quantity: positive integer}`를 받아요. 같은 ID·내용은 중복 지급하지 않고 다른 내용은 409예요. `DELETE /api/admin/users/{user_id}/manual-entitlement/{grant_id}/`는 해당 수동 지급의 미사용분을 회수해요. `/manual-entitlement/history/`는 지급 수량·종류·생성·회수 시각을 페이지 조회해요. 회수로 기존 대화를 잠그거나 사용이 확정된 대화권을 돌려주지 않아요.
 
-관리자 웹 `/admin`은 공유 코드만으로 로그인해요. 코드는 서버의 `ADMIN_ACCESS_CODE` 환경변수에만 두고 DB에 저장하지 않아요. 코드 변경 후 API를 재시작하면 기존 확인 세션은 조회되지 않아요. 입장 코드에는 길이 제한이 없으며 빈 환경변수 값은 미설정으로 처리하고 앞뒤 공백은 허용하지 않아요. `POST /api/admin/access/verify/`는 인증 없이 `{ "code": "..." }`를 받고 확인 세션 쿠키와 `csrf_token`을 발급해요. 코드 미설정은 503, 오류는 403, 요청 IP의 5회 오류 잠금은 429예요. `GET /api/admin/access/status/`는 `{verified, csrf_token, expires_at}`을, `POST /api/admin/access/logout/`은 세션 종료를 처리해요. 기존 관리자 사용자 API 6개는 모두 유효한 관리자 세션 쿠키가 필요하고, PUT·DELETE는 `X-CSRF-Token`을 요구해요. 세션은 30분 비활동 또는 8시간 후 만료해요. `profiles.is_admin`은 사용자 앱의 무제한 대화 이용에만 적용해요.
+관리자 웹 `/admin`은 공유 코드만으로 로그인해요. 코드는 서버의 `ADMIN_ACCESS_CODE` 환경변수에만 두고 DB에 저장하지 않아요. 코드 변경 후 API를 재시작하면 기존 확인 세션은 조회되지 않아요. 입장 코드에는 길이 제한이 없으며 빈 환경변수 값은 미설정으로 처리하고 앞뒤 공백은 허용하지 않아요. `POST /api/admin/access/verify/`는 인증 없이 `{ "code": "..." }`를 받고 확인 세션 쿠키와 `csrf_token`을 발급해요. 코드 미설정은 503, 오류는 403, 요청 IP의 5회 오류 잠금은 429예요. `GET /api/admin/access/status/`는 `{verified, csrf_token, expires_at}`을, `POST /api/admin/access/logout/`은 세션 종료를 처리해요. 관리자 데이터 API는 모두 유효한 관리자 세션 쿠키가 필요하고, PUT·PATCH·DELETE는 `X-CSRF-Token`을 요구해요. 세션은 30분 비활동 또는 8시간 후 만료해요. `profiles.is_admin`은 사용자 앱의 무제한 대화 이용에만 적용해요.
 
 
 ## 7. Grammar 모듈
@@ -941,6 +956,9 @@ module LLM {
 ```
 
 ## 문서 변경 기록
+
+- 2026-12-01: 관리자 추천 주제·스낵 수정과 보관 API를 추가하고 구조 검증·충돌·CSRF 계약을 명시했어요.
+- 2026-12-01: 관리자 추천 주제·스낵·사용자별 구매 목록의 세션 보호, 필터와 페이지 조회 계약을 추가했어요.
 
 - 2026-11-30: 발행 추천 주제 ID로 저장된 Topic Prep 카드를 조회하는 인증 API를 추가했어요.
 

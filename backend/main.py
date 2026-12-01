@@ -19,7 +19,7 @@ from database import Base, engine, SessionLocal
 from domains.auth.models import ProfileModel  # noqa: F401 - 테이블 생성용 import
 from domains.auth.supabase import SupabaseAuthVerifier
 from shared import billing_models  # noqa: F401 - 테이블 생성용 import
-from domains.admin.router import router as admin_router
+from domains.admin.router import router as admin_router, catalog_router as admin_catalog_router
 from domains.admin.router import access_router as admin_access_router
 from domains.admin.web import router as admin_web_router
 from domains.auth.router import router as auth_router
@@ -165,6 +165,7 @@ app.include_router(auth_router)
 app.include_router(conversation_router)
 app.include_router(billing_router)
 app.include_router(admin_router)
+app.include_router(admin_catalog_router)
 app.include_router(admin_access_router)
 app.include_router(conversation_topic_router)
 app.include_router(grammar_router)

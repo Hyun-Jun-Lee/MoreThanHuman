@@ -29,3 +29,24 @@ def admin_page(request: Request, db: Session = Depends(get_db)):
     if session is None:
         return RedirectResponse("/admin/login", status_code=303)
     return _page(request, "dashboard.html")
+
+
+@router.get("/admin/topics", response_class=HTMLResponse)
+def topics_page(request: Request, db: Session = Depends(get_db)):
+    if AdminAccessService(db).session(request.cookies.get(cookie_name())) is None:
+        return RedirectResponse("/admin/login", status_code=303)
+    return _page(request, "topics.html")
+
+
+@router.get("/admin/snacks", response_class=HTMLResponse)
+def snacks_page(request: Request, db: Session = Depends(get_db)):
+    if AdminAccessService(db).session(request.cookies.get(cookie_name())) is None:
+        return RedirectResponse("/admin/login", status_code=303)
+    return _page(request, "snacks.html")
+
+
+@router.get("/admin/users/{user_id}/purchases", response_class=HTMLResponse)
+def purchases_page(user_id: str, request: Request, db: Session = Depends(get_db)):
+    if AdminAccessService(db).session(request.cookies.get(cookie_name())) is None:
+        return RedirectResponse("/admin/login", status_code=303)
+    return _page(request, "purchases.html")

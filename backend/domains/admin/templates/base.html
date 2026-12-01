@@ -12,6 +12,7 @@
     <a class="brand" href="/admin" aria-label="tomatalk 관리자 홈"><span class="brand-mark">●</span> tomatalk <span class="brand-admin">ADMIN</span></a>
     {% block header_actions %}{% endblock %}
   </header>
+  {% if self.page() != 'login' %}<nav class="admin-nav" aria-label="관리자 메뉴"><a href="/admin" {% if self.page() == 'dashboard' %}aria-current="page"{% endif %}>사용자</a><a href="/admin/topics" {% if self.page() == 'topics' %}aria-current="page"{% endif %}>추천 주제</a><a href="/admin/snacks" {% if self.page() == 'snacks' %}aria-current="page"{% endif %}>스낵 콘텐츠</a></nav>{% endif %}
   <p id="global-error" class="global-error error" role="alert" hidden></p>
   <main>{% block content %}{% endblock %}</main>
   <script src="/admin/assets/admin.js" defer></script>

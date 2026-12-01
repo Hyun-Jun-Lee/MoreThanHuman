@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block page %}purchases{% endblock %}
+{% block title %}사용자 구매 내역 · tomatalk 관리자{% endblock %}
+{% block header_actions %}<button class="text-button" id="logout">로그아웃</button>{% endblock %}
+{% block content %}
+<div class="dashboard-heading"><div class="eyebrow">ADMIN CONSOLE</div><h1>사용자 구매 내역</h1><p><a href="/admin">← 사용자 목록</a></p></div>
+<section class="panel catalog-panel"><div class="purchase-summary"><strong id="purchase-user"></strong><span id="purchase-balance"></span></div>
+  <p id="catalog-error" class="error" role="alert" hidden></p><div id="catalog-list" class="catalog-list" aria-live="polite"></div>
+  <div class="pager"><button id="catalog-prev" class="text-button" disabled>이전</button><span id="catalog-page"></span><button id="catalog-next" class="text-button" disabled>다음</button></div>
+</section>
+{% endblock %}

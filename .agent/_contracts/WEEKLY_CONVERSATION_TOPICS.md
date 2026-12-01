@@ -1,5 +1,6 @@
 # Weekly Conversation Topics — ACTIVE
 
+> 2026-12-01 v3.0: 관리자 웹에서 발행 주제의 문구·준비 카드·첫 질문을 검증해 수정하고 보관해요. 기존 대화·시작 기록은 유지해요.
 > 2026-11-30 v2.9: FreeChat 추천 주제는 ID로 발행된 준비 카드를 조회해요. 직접 입력·문구 수정은 기존 실시간 생성 경로를 유지해요.
 > 2026-11-30 v2.8: 기존 활성 발행 주제의 준비 카드 채우기 명령을 추가해요. FreeChat 준비 화면의 저장 카드 조회는 후속 작업이에요.
 > 2026-11-30 v2.7: 신규 발행 주제에 대화 방향 3개와 방향별 질문·번역 3개를 저장하고 홈 첫 질문은 9개 중 무작위로 선택해요.
@@ -24,10 +25,12 @@
 - 재발행은 12쌍의 후보를 요청해 형식·중복·안전성 검사를 통과한 최대 8쌍을 사용해요. 검증 실패는 기존 발행을 보존하고 CLI에 실패 단계와 검증 개수만 표시해요. 원문·비밀 설정·DB 오류 내용은 출력하지 않아요.
 - 기존 발행 주제의 준비 카드는 별도 `backfill_weekly_topic_preparations` CLI가 모든 주차의 보관되지 않은 `prep_card IS NULL` 항목에 채워요. 주제 문구·ID를 유지하며, 기존 첫 질문은 카드의 첫 번째 질문으로 교체해요. 각 항목의 형식·안전성 검사를 통과해야 저장하고 실패한 항목은 다음 실행에서 다시 시도해요. 처리 중 보관·재발행·다른 실행으로 준비된 주제는 덮어쓰지 않아요.
 - 운영자가 보관한 주제는 목록과 시작 대상에서 제외해요. 이전 주차에 발행된 나머지 주제는 시작할 수 있어요.
+- 관리자 웹 수정은 같은 주제 ID를 유지해요. 준비 카드가 있으면 구조·언어 검사를 통과한 카드의 첫 질문으로 `first_question`을 동기화하고, 문구를 변경할 때 기존 카드를 그대로 둘 수 없어요. 카드가 없는 구형 주제는 모국어 주제와 학습 언어의 첫 질문을 함께 검증해요. 카드의 의미·안전성에 대한 LLM 심사는 관리자 수정에서 재실행하지 않아요.
 
 ## API
 
 - `GET /api/conversation-topics/weekly/`는 인증된 profile의 언어쌍에서 전체 발행 주차의 시작 가능한 주제를 고정 seed 없이 중복 ID 없이 최대 8개 무작위 반환해요. 보관되었거나 첫 질문이 null·공백인 항목은 제외해요. 성공 `data`는 `{week_start: null, topics: [{id, text}]}`예요. 기존 경로와 nullable 필드는 호환성을 위해 유지하고 주차는 발행 관리에만 사용해요. 목록이 없으면 `week_start: null`, `topics: []`예요.
+- 관리자 전용 `PATCH /api/admin/catalog/topics/{topic_id}/`와 `DELETE`는 공유 코드 세션·CSRF·목록 `version`을 요구해요. `DELETE`는 `archived_at`만 기록하며 기존 대화·멱등성 기록을 삭제하지 않아요. 저장된 모바일 캐시의 구 문구는 다음 갱신까지 남을 수 있지만 보관된 ID의 새 시작은 서버가 거절해요.
 - `GET /api/conversation-topics/weekly/{topic_id}/prep/`는 Bearer 인증과 현재 AI 처리 동의를 확인해요. profile 언어쌍과 일치하며 보관되지 않은 주제의 검증된 `prep_card`를 `TopicPrepResult`와 같은 성공 `data` 구조로 반환해요. `ready=true`, `search_required=false`, `sources=[]`이며 검색·LLM을 호출하지 않아요. 다른 언어쌍·보관·미준비 주제는 404예요.
 - `POST /api/conversations/start/free-chat/suggested/`는 `{topic_id, start_request_id, include_audio_response}`를 받아요. 성공 `data`는 `{conversation_id, assistant_message_id, conversation_type, language, response, audio?, audio_error?}`예요.
 - 시작 시 profile 언어쌍, 발행 및 보관 상태, 첫 질문 존재 여부, 대화 슬롯을 검사해요. 준비 방향이 저장된 주제의 첫 AI 메시지는 질문 9개 중 요청마다 무작위로 하나를 선택해요. 기존 주제는 저장된 첫 질문을 사용해요. 같은 `start_request_id` 재시도는 이미 선택된 질문을 그대로 반환해요. 생성된 대화는 `FREE_CHAT`이고 사용자 발화 수는 0이에요.

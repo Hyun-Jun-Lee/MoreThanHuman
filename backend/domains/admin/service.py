@@ -68,6 +68,19 @@ class AdminEntitlementService:
                                                     source_key=purchase.transaction_id).one()
         return not self.db.query(TurnReservationModel).filter_by(lot_id=lot.id, status='committed').first()
 
+    def purchases(self, profile: ProfileModel, *, limit: int, offset: int) -> dict:
+        query = self.db.query(PurchaseDeliveryModel).filter_by(user_id=profile.id)
+        total = query.count()
+        rows = query.order_by(PurchaseDeliveryModel.created_at.desc(),
+                              PurchaseDeliveryModel.transaction_id.desc()).offset(offset).limit(limit).all()
+        return {'user_id': profile.id, 'effective': entitlement_for_user(self.db, profile.id),
+                'results': [{'transaction_id': row.transaction_id, 'product_id': row.product_id,
+                             'environment': row.environment, 'resource_kind': row.resource_kind,
+                             'quantity': row.quantity, 'status': row.status,
+                             'created_at': row.created_at, 'first_used_at': row.first_used_at,
+                             'support_refund_eligible': self._refund_eligible(row)} for row in rows],
+                'total_count': total, 'limit': limit, 'offset': offset}
+
     def history(self, user_id: str, *, limit: int, offset: int) -> dict:
         query = self.db.query(ManualResourceGrantModel).filter_by(user_id=user_id)
         return {'results': [grant_data(grant) for grant in query.order_by(

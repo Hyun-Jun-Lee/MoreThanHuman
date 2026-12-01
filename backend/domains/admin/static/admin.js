@@ -245,6 +245,7 @@ if (page === 'dashboard') {
       document.getElementById('detail-title').textContent = user.nickname || user.name || user.email;
       document.getElementById('detail-email').textContent = user.email;
       document.getElementById('detail-id').textContent = user.id;
+      document.getElementById('purchases-link').href = `/admin/users/${encodeURIComponent(user.id)}/purchases`;
       document.getElementById('detail-admin').hidden = !user.is_admin;
       renderEntitlement(entitlement);
       await loadHistory();
@@ -301,4 +302,163 @@ if (page === 'dashboard') {
     if (!state.verified) { window.location.assign('/admin'); return; }
     loadUsers();
   }).catch((cause) => showError(listError, cause));
+}
+
+if (['topics', 'snacks', 'purchases'].includes(page)) {
+  const list = document.getElementById('catalog-list');
+  const error = document.getElementById('catalog-error');
+  const filters = document.getElementById('catalog-filters');
+  const previous = document.getElementById('catalog-prev');
+  const next = document.getElementById('catalog-next');
+  const label = document.getElementById('catalog-page');
+  const limit = 20;
+  let offset = 0;
+  let requestId = 0;
+
+  function line(parent, tag, value, className) {
+    const node = document.createElement(tag);
+    node.textContent = value ?? '';
+    if (className) node.className = className;
+    parent.appendChild(node);
+    return node;
+  }
+
+  function editField(form, title, value, multiline = false) {
+    const label = line(form, 'label', title);
+    const field = document.createElement(multiline ? 'textarea' : 'input');
+    field.value = value ?? '';
+    field.required = true;
+    if (multiline) field.rows = 10;
+    label.appendChild(field);
+    return field;
+  }
+
+  function addEditActions(row, item) {
+    const editable = page === 'topics' ? !item.archived_at
+      : ['published', 'draft'].includes(item.status) && !!item.payload;
+    if (!editable) return;
+    const actions = line(row, 'div', '', 'catalog-actions');
+    const edit = line(actions, 'button', '수정', 'text-button');
+    edit.type = 'button';
+    const archive = line(actions, 'button', '삭제(보관)', 'text-button danger-text');
+    archive.type = 'button';
+    const endpoint = `/api/admin/catalog/${page}/${encodeURIComponent(item.id)}/`;
+    edit.addEventListener('click', () => {
+      if (row.querySelector('.catalog-edit')) return;
+      edit.disabled = true;
+      const form = line(row, 'form', '', 'catalog-edit');
+      const main = editField(form, page === 'topics' ? '주제 문구' : '지식 요약',
+        page === 'topics' ? item.text : item.knowledge_summary);
+      const legacyQuestion = page === 'topics' && !item.prep_card
+        ? editField(form, '첫 질문', item.first_question) : null;
+      if (page === 'topics' && item.prep_card) {
+        line(form, 'p', '주제 문구를 바꾸면 준비 카드도 함께 수정해 주세요. 첫 질문은 카드에서 자동으로 정해져요.', 'muted');
+      }
+      if (page === 'snacks') line(form, 'p', '지식 식별자와 표현은 유지해요. 본문의 설명·예문을 수정할 수 있어요.', 'muted');
+      const jsonField = page === 'topics' && item.prep_card
+        ? editField(form, '준비 카드 JSON', JSON.stringify(item.prep_card, null, 2), true)
+        : page === 'snacks' ? editField(form, '본문 JSON', JSON.stringify(item.payload, null, 2), true) : null;
+      const save = line(form, 'button', '저장', 'button button-primary');
+      save.type = 'submit';
+      const cancel = line(form, 'button', '취소', 'text-button');
+      cancel.type = 'button';
+      cancel.addEventListener('click', () => { form.remove(); edit.disabled = false; });
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        clearError(error);
+        let parsed = null;
+        try { if (jsonField) parsed = JSON.parse(jsonField.value); }
+        catch { showError(error, new Error('JSON 형식을 확인해 주세요.')); return; }
+        const body = page === 'topics'
+          ? {expected_version: item.version, text: main.value,
+             first_question: legacyQuestion?.value ?? null, prep_card: item.prep_card ? parsed : null}
+          : {expected_version: item.version, knowledge_summary: main.value, payload: parsed};
+        save.disabled = true;
+        cancel.disabled = true;
+        try { await write(endpoint, 'PATCH', body); await loadCatalog(); }
+        catch (cause) { showError(error, cause); save.disabled = false; cancel.disabled = false; }
+      });
+    });
+    archive.addEventListener('click', async () => {
+      if (!window.confirm('이 항목을 보관해 앱 목록에서 제외할까요?')) return;
+      clearError(error);
+      archive.disabled = true;
+      try { await write(endpoint, 'DELETE', {expected_version: item.version}); await loadCatalog(); }
+      catch (cause) { showError(error, cause); archive.disabled = false; }
+    });
+  }
+
+  function rowFor(item) {
+    const row = document.createElement('article');
+    row.className = 'catalog-row';
+    if (page === 'topics') {
+      line(row, 'strong', item.text);
+      line(row, 'small', `${item.native_language} → ${item.target_language} · 발행 주차 ${item.week_start} · 발행 ${formatTime(item.published_at)}`);
+      line(row, 'small', item.archived_at ? `보관 ${formatTime(item.archived_at)}` : item.app_visible ? '앱 노출 가능' : '앱 노출 제외 · 첫 질문 없음');
+      line(row, 'small', `첫 질문: ${item.first_question || '없음'} · 준비 카드 ${item.has_preparation ? '있음' : '없음'}`);
+    } else if (page === 'snacks') {
+      line(row, 'strong', item.knowledge_summary);
+      line(row, 'small', `${item.content_language} · ${item.content_type} · ${item.status} · 생성 ${formatTime(item.created_at)}`);
+      if (item.published_at) line(row, 'small', `발행 ${formatTime(item.published_at)}`);
+      if (item.payload) {
+        const detail = document.createElement('details');
+        line(detail, 'summary', '본문 보기');
+        line(detail, 'pre', JSON.stringify(item.payload, null, 2));
+        row.appendChild(detail);
+      }
+    } else {
+      line(row, 'strong', `${item.resource_kind === 'slots' ? '대화창 슬롯' : '대화권'} ${item.quantity}${item.resource_kind === 'slots' ? '개' : '회'} · ${item.status}`);
+      line(row, 'small', `${item.product_id} · ${item.environment} · 구매 ${formatTime(item.created_at)}`);
+      line(row, 'small', `거래 ID ${item.transaction_id}`);
+      line(row, 'small', `첫 사용 ${item.first_used_at ? formatTime(item.first_used_at) : '없음'} · 지원 환불 검토 ${item.support_refund_eligible ? '가능' : '불가'}`);
+    }
+    if (page !== 'purchases') addEditActions(row, item);
+    return row;
+  }
+
+  async function loadCatalog() {
+    const currentRequest = ++requestId;
+    const currentOffset = offset;
+    clearError(error);
+    list.replaceChildren();
+    line(list, 'p', '목록을 불러오는 중이에요.', 'empty');
+    previous.disabled = true;
+    next.disabled = true;
+    const params = new URLSearchParams({limit: String(limit), offset: String(currentOffset)});
+    if (filters) for (const field of filters.elements) if (field.value) params.set(field.name, field.value);
+    const userId = page === 'purchases' ? window.location.pathname.split('/')[3] : null;
+    const endpoint = page === 'purchases' ? `/api/admin/users/${encodeURIComponent(userId)}/purchases/`
+      : `/api/admin/catalog/${page}/`;
+    try {
+      const data = await request(`${endpoint}?${params}`);
+      if (currentRequest !== requestId) return;
+      if (currentOffset > 0 && currentOffset >= data.total_count) {
+        offset = Math.max(0, currentOffset - limit);
+        loadCatalog();
+        return;
+      }
+      list.replaceChildren();
+      if (!data.results.length) line(list, 'p', '표시할 항목이 없어요.', 'empty');
+      for (const item of data.results) list.appendChild(rowFor(item));
+      if (page === 'purchases') {
+        document.getElementById('purchase-user').textContent = `사용자 ID ${data.user_id}`;
+        const effective = data.effective;
+        document.getElementById('purchase-balance').textContent = effective.unlimited ? '무제한 계정'
+          : `현재 대화창 슬롯 ${effective.slot_limit}개 · 대화권 ${effective.remaining_turns}회`;
+      }
+      const total = data.total_count;
+      label.textContent = total ? `${currentOffset + 1}–${Math.min(currentOffset + limit, total)} / ${total}` : '0건';
+      previous.disabled = currentOffset === 0;
+      next.disabled = currentOffset + limit >= total;
+    } catch (cause) {
+      if (currentRequest !== requestId) return;
+      list.replaceChildren();
+      showError(error, cause);
+    }
+  }
+
+  filters?.addEventListener('change', () => { offset = 0; loadCatalog(); });
+  previous.addEventListener('click', () => { offset = Math.max(0, offset - limit); loadCatalog(); });
+  next.addEventListener('click', () => { offset += limit; loadCatalog(); });
+  initializeSession().then(loadCatalog).catch((cause) => showError(error, cause));
 }
