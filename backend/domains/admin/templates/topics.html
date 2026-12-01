@@ -6,8 +6,7 @@
 <div class="dashboard-heading"><div class="eyebrow">ADMIN CONSOLE</div><h1>추천 주제 리스트</h1><p>전체 발행 주차의 주제를 확인해요. 앱은 노출 가능한 주제 중 최대 8개를 무작위로 보여줘요.</p></div>
 <section class="panel catalog-panel">
   <form id="catalog-filters" class="catalog-filters">
-    <label>모국어<select name="native_language"><option value="">전체</option><option value="ko">한국어</option><option value="en">영어</option></select></label>
-    <label>학습 언어<select name="target_language"><option value="">전체</option><option value="en">영어</option><option value="ko">한국어</option></select></label>
+    <label>언어쌍<select name="language_pair"><option value="">전체</option><option value="ko-en">ko → en</option><option value="en-ko">en → ko</option></select></label>
     <label>보관 상태<select name="archived"><option value="">전체</option><option value="false">활성</option><option value="true">보관</option></select></label>
   </form>
   <p id="catalog-error" class="error" role="alert" hidden></p><div id="catalog-list" class="catalog-list" aria-live="polite"></div>

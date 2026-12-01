@@ -683,6 +683,7 @@ SSE는 `/api/conversations/messages/{id}/grammar-feedback/stream?token=<access_t
 | `DELETE /api/admin/catalog/snacks/{snack_id}/` | `{expected_version}`로 published·draft 카드를 archived로 바꿔 새 피드에서 제외해요. reserved·이미 archived 카드는 관리자 화면에서 수정·보관하지 않아요. |
 
 관리자 웹은 `/admin/topics`, `/admin/snacks`, `/admin/users/{user_id}/purchases`에서 각 목록의 필터·이전/다음 페이지를 제공해요. 기존 모바일 주제 무작위 조회와 스낵 피드 조회는 변경하지 않아요.
+추천 주제 화면은 `ko→en`·`en→ko` 언어쌍 필터를 제공하고 발행 주차는 표시하지 않아요. 상세 버튼은 저장된 준비 카드의 세 방향 제목·설명과 각 질문·번역 3개를 펼쳐 보여줘요. 스낵 화면은 본문을 앱 팝업의 유형별 색상·표현·뜻·예문·번역 구성에 맞춘 카드로 표시해요. 두 화면은 기존 관리자 목록 API 응답을 사용해요.
 관리자 쓰기는 확인된 세션 쿠키와 `X-CSRF-Token`이 필요해요. 목록에서 받은 `version`이 최신 내용과 다르면 409, 없는 ID는 404, 입력 형식·주제 카드·스낵 본문이 유효하지 않으면 422예요. 스낵 쓰기는 기존 생성 작업과 같은 DB 잠금을 사용하며 잠금 충돌은 503이에요. 관리자 화면의 수정은 구조·언어·표현 일치를 검증하지만 생성 시의 LLM 의미·품질 심사를 다시 실행하지 않아요. 이미 기기에 저장된 주제 캐시·당일 스낵 스냅샷은 다음 갱신까지 이전 문구가 남을 수 있어요. Apple 구매 내역은 조회 전용이에요.
 
 `PUT /api/admin/users/{user_id}/manual-entitlement/`는 `{request_id: UUID, resource_kind: slots|turns, quantity: positive integer}`를 받아요. 같은 ID·내용은 중복 지급하지 않고 다른 내용은 409예요. `DELETE /api/admin/users/{user_id}/manual-entitlement/{grant_id}/`는 해당 수동 지급의 미사용분을 회수해요. `/manual-entitlement/history/`는 지급 수량·종류·생성·회수 시각을 페이지 조회해요. 회수로 기존 대화를 잠그거나 사용이 확정된 대화권을 돌려주지 않아요.
@@ -957,6 +958,7 @@ module LLM {
 
 ## 문서 변경 기록
 
+- 2026-12-01: 관리자 추천 상세·언어쌍 필터와 유형별 스낵 카드 표시를 추가했어요.
 - 2026-12-01: 관리자 추천 주제·스낵 수정과 보관 API를 추가하고 구조 검증·충돌·CSRF 계약을 명시했어요.
 - 2026-12-01: 관리자 추천 주제·스낵·사용자별 구매 목록의 세션 보호, 필터와 페이지 조회 계약을 추가했어요.
 

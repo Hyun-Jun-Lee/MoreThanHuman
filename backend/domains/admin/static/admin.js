@@ -388,24 +388,127 @@ if (['topics', 'snacks', 'purchases'].includes(page)) {
     });
   }
 
+  function addTopicDetail(row, item) {
+    const button = line(row, 'button', '상세 보기', 'text-button catalog-detail-button');
+    button.type = 'button';
+    button.setAttribute('aria-expanded', 'false');
+    const detail = line(row, 'section', '', 'topic-detail');
+    detail.hidden = true;
+    const card = item.prep_card;
+    if (!card?.directions?.length) {
+      line(detail, 'p', '저장된 대화 방향이 없어요. 첫 질문만 사용해요.', 'muted');
+    } else {
+      if (card.summary) line(detail, 'p', card.summary, 'topic-summary');
+      for (const direction of card.directions) {
+        const group = line(detail, 'div', '', 'topic-direction');
+        line(group, 'h3', direction.title || direction.direction);
+        if (direction.description) line(group, 'p', direction.description, 'muted');
+        const questions = line(group, 'ol', '', 'topic-questions');
+        for (const [index, question] of (direction.first_questions || []).entries()) {
+          const entry = line(questions, 'li', question);
+          const translation = direction.first_question_translations?.[index];
+          if (translation) line(entry, 'small', translation);
+        }
+      }
+    }
+    button.addEventListener('click', () => {
+      detail.hidden = !detail.hidden;
+      button.textContent = detail.hidden ? '상세 보기' : '상세 닫기';
+      button.setAttribute('aria-expanded', String(!detail.hidden));
+    });
+  }
+
+  function snackTypeLabel(type, korean) {
+    const labels = {
+      regional_variant: ['지역마다 다른 표현', 'Regional expressions'],
+      usage_contrast: ['비슷하지만 다른 쓰임', 'Usage differences'],
+      homonym: ['같은 소리, 다른 뜻', 'Same sound, different meanings'],
+      register_contrast: ['상황에 맞는 말투', 'The right tone'],
+      collocation: ['함께 쓰면 자연스러운 말', 'Words that go together'],
+      idiomatic_expression: ['표현 속 숨은 뜻', 'Beyond literal meaning'],
+    };
+    return (labels[type] || [type, type])[korean ? 0 : 1];
+  }
+
+  function registerLabel(label, korean) {
+    if (!korean) return label;
+    return {formal: '격식 있는 표현', informal: '일상적인 표현',
+      polite: '정중한 표현', casual: '편한 표현'}[label.toLowerCase()] || label;
+  }
+
+  function exampleText(parent, example, expression) {
+    const source = example.toLocaleLowerCase();
+    const needle = expression.toLocaleLowerCase();
+    const word = /[\p{L}\p{N}]/u;
+    let position = 0;
+    let searchFrom = 0;
+    while (needle && searchFrom < example.length) {
+      const found = source.indexOf(needle, searchFrom);
+      if (found < 0) break;
+      const end = found + expression.length;
+      if ((found > 0 && word.test(example[found - 1]) && word.test(expression[0])) ||
+          (end < example.length && word.test(example[end]) && word.test(expression[expression.length - 1]))) {
+        searchFrom = end;
+        continue;
+      }
+      parent.appendChild(document.createTextNode(example.slice(position, found)));
+      line(parent, 'strong', example.slice(found, end));
+      position = end;
+      searchFrom = end;
+    }
+    parent.appendChild(document.createTextNode(example.slice(position)));
+  }
+
+  function addSnackPreview(row, item) {
+    if (!item.payload) return;
+    const korean = item.explanation_language === 'ko';
+    const payload = item.payload;
+    const preview = line(row, 'section', '', `snack-preview snack-${item.content_type}`);
+    line(preview, 'h3', snackTypeLabel(item.content_type, korean), 'snack-preview-title');
+    if (item.content_type === 'regional_variant' && payload.meaning) {
+      line(preview, 'p', payload.meaning, 'snack-top-meaning');
+    }
+    const items = item.content_type === 'idiomatic_expression' ? [payload]
+      : Array.isArray(payload.items) ? payload.items : [];
+    const cores = line(preview, 'div', '', `snack-cores${items.length === 2 ? ' two' : ''}`);
+    for (const entry of items) {
+      const core = line(cores, 'div', '', 'snack-core');
+      if (entry.label) line(core, 'span', item.content_type === 'register_contrast'
+        ? registerLabel(entry.label, korean) : entry.label, 'snack-core-label');
+      line(core, 'strong', entry.expression, 'snack-expression');
+      if (entry.meaning || entry.usage) line(core, 'p', entry.meaning || entry.usage, 'snack-core-detail');
+    }
+    const examples = items.filter(entry => entry.example);
+    if (examples.length) {
+      line(preview, 'h4', korean ? '이렇게 써요' : 'In conversation', 'snack-section-title');
+      for (const entry of examples) {
+        const block = line(preview, 'div', '', 'snack-example');
+        const example = line(block, 'p', '');
+        exampleText(example, entry.example, entry.expression || '');
+        if (entry.example_translation) line(block, 'p', entry.example_translation, 'snack-translation');
+      }
+    }
+    if (item.content_type === 'idiomatic_expression' && payload.usage) {
+      line(preview, 'h4', korean ? '언제 쓰나요?' : 'When to use it', 'snack-section-title snack-usage-title');
+      line(preview, 'p', payload.usage, 'snack-usage');
+    }
+  }
+
   function rowFor(item) {
     const row = document.createElement('article');
     row.className = 'catalog-row';
     if (page === 'topics') {
       line(row, 'strong', item.text);
-      line(row, 'small', `${item.native_language} → ${item.target_language} · 발행 주차 ${item.week_start} · 발행 ${formatTime(item.published_at)}`);
+      line(row, 'small', `${item.native_language} → ${item.target_language} · 발행 ${formatTime(item.published_at)}`);
       line(row, 'small', item.archived_at ? `보관 ${formatTime(item.archived_at)}` : item.app_visible ? '앱 노출 가능' : '앱 노출 제외 · 첫 질문 없음');
-      line(row, 'small', `첫 질문: ${item.first_question || '없음'} · 준비 카드 ${item.has_preparation ? '있음' : '없음'}`);
+      line(row, 'small', `첫 질문: ${item.first_question || '없음'}`);
+      addTopicDetail(row, item);
     } else if (page === 'snacks') {
+      row.classList.add('snack-row');
       line(row, 'strong', item.knowledge_summary);
       line(row, 'small', `${item.content_language} · ${item.content_type} · ${item.status} · 생성 ${formatTime(item.created_at)}`);
       if (item.published_at) line(row, 'small', `발행 ${formatTime(item.published_at)}`);
-      if (item.payload) {
-        const detail = document.createElement('details');
-        line(detail, 'summary', '본문 보기');
-        line(detail, 'pre', JSON.stringify(item.payload, null, 2));
-        row.appendChild(detail);
-      }
+      addSnackPreview(row, item);
     } else {
       line(row, 'strong', `${item.resource_kind === 'slots' ? '대화창 슬롯' : '대화권'} ${item.quantity}${item.resource_kind === 'slots' ? '개' : '회'} · ${item.status}`);
       line(row, 'small', `${item.product_id} · ${item.environment} · 구매 ${formatTime(item.created_at)}`);
@@ -425,7 +528,14 @@ if (['topics', 'snacks', 'purchases'].includes(page)) {
     previous.disabled = true;
     next.disabled = true;
     const params = new URLSearchParams({limit: String(limit), offset: String(currentOffset)});
-    if (filters) for (const field of filters.elements) if (field.value) params.set(field.name, field.value);
+    if (filters) for (const field of filters.elements) {
+      if (!field.value) continue;
+      if (field.name === 'language_pair') {
+        const [native, target] = field.value.split('-');
+        params.set('native_language', native);
+        params.set('target_language', target);
+      } else params.set(field.name, field.value);
+    }
     const userId = page === 'purchases' ? window.location.pathname.split('/')[3] : null;
     const endpoint = page === 'purchases' ? `/api/admin/users/${encodeURIComponent(userId)}/purchases/`
       : `/api/admin/catalog/${page}/`;

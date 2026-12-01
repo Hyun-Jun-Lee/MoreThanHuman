@@ -1,6 +1,6 @@
 # Language Snacks API Contract
 
-> Status: REVIEW · Version: 2.31 · Updated: 2026-12-01
+> Status: REVIEW · Version: 2.32 · Updated: 2026-12-01
 
 외부 계약의 단일 기준은 [DSL Language Snack 모듈](../../docs/DSL.md#5-language-snack-모듈)이에요. CLI는 [README](../../README.md#스낵-콘텐츠-생성), 배포는 [운영 가이드](../../docs/OPERATIONS.md#언어-스낵-운영), 설정은 [환경변수](../../docs/ENVIRONMENT.md), 내부 상태·중복 검사는 [아키텍처](../architecture.md)를 참고해요.
 
@@ -12,6 +12,7 @@
 - Supabase 익명 게스트도 자신의 Bearer profile로 인앱 feed를 조회하고 회원과 같은 로컬 일일 스냅샷을 사용해요. 회원 전환이 같은 사용자 ID를 유지하면 캐시를 보존하고, 기존 계정으로 이전하면 회원 캐시를 우선해 게스트 캐시를 지워요.
 - POST/PATCH v2는 서버 운영 키로 보호하며 일반 학습자 앱에는 생성 기능·키를 넣지 않아요.
 - 관리자 웹의 별도 `PATCH /api/admin/catalog/snacks/{id}/`는 published·draft의 요약과 payload만 수정해요. 기존 유형·언어·identity와 표현 일치를 다시 검증하고 `knowledge_key`·생성 이력·발행 시각은 유지해요. `DELETE`는 published·draft를 archived로 변경해 이후 피드에서 제외해요. 두 쓰기는 공유 코드 세션·CSRF·목록 `version`을 요구하며 생성 CLI와 같은 잠금을 사용해요. 예약 상태는 관리자 화면에서 변경하지 않아요. 관리자 수정에는 LLM 의미·품질 심사를 다시 실행하지 않아요.
+- 관리자 스낵 목록은 여섯 유형의 앱 팝업과 같은 배경색·표현 박스·뜻/용법·예문/번역을 본문 카드에 표시해요. 상태·수정·보관 조작은 카드 밖에 두고 payload가 없는 예약 항목은 본문 카드를 표시하지 않아요.
 - GET `/api/v2/language-snacks/basket-reset/`은 Bearer 사용자의 현재 학습 언어별 최신 `reset_id`를 반환해요. 기록이 없으면 null이에요. 같은 경로 POST는 운영 키로 보호하며 `{user_id, content_language}` 대상의 새 리셋 ID를 저장해요. 사용자·언어별 마지막 기록만 유지하며 일반 앱에는 운영 키를 넣지 않아요.
 - 백엔드 `profiles.snack_unlimited_replay_enabled`는 기본 false인 계정별 권한이에요. 관리자는 이 값과 관계없이 무제한 반복해요. 바구니 리셋 GET·POST 응답의 `unlimited_replay_enabled`에 대상 계정의 적용 권한을 담고, 일반 사용자가 이를 수정하는 API는 제공하지 않아요. 이전 서버의 응답에 필드가 없으면 앱은 false로 처리해요.
 - 정규화 identity UNIQUE와 전체 이력 기반 LLM 중복 검사, 자동 품질 검증을 통과해야 발행해요. 의미 중복 방지에 통계적 오차가 남아요.
@@ -50,6 +51,7 @@
 
 ## Change Log
 
+- 2026-12-01 v2.32: 관리자 목록에서 스낵 본문을 앱 팝업형 카드로 표시해요.
 - 2026-12-01 v2.31: 관리자 웹에서 요약·본문 수정과 보관을 제공하고 생성 작업과 잠금을 공유해요. 구매 내역은 조회만 해요.
 - 2026-11-29 v2.30: 메인 카드의 한국어 설명을 어절 단위로 줄바꿈하고 지역 표현의 카드 위 설명은 14px, US·UK 라벨은 15px로 조정해요.
 - 2026-11-29 v2.29: 메인 카드 설명을 14px, 말투 카드 라벨을 15px로 조정하고 관용 표현의 직역 영역을 화면에서 제거해요.

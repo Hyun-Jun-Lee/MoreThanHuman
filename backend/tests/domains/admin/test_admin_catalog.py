@@ -93,6 +93,12 @@ def test_admin_lists_require_session_and_paginate_all_weeks(monkeypatch):
     assert client.get(f'/api/admin/users/{uuid4()}/purchases/').status_code == 404
     for path in ('/admin/topics', '/admin/snacks', f'/admin/users/{user_id}/purchases'):
         assert 'catalog-prev' in client.get(path).text
+    topic_page = client.get('/admin/topics').text
+    assert 'name="language_pair"' in topic_page
+    assert 'value="ko-en"' in topic_page and 'value="en-ko"' in topic_page
+    assert 'name="native_language"' not in topic_page
+    assert 'name="target_language"' not in topic_page
+    assert 'snack-grid' in client.get('/admin/snacks').text
 
     topic = older['results'][0]
     topic_path = f"/api/admin/catalog/topics/{topic['id']}/"
@@ -165,3 +171,9 @@ def test_prepared_topic_edit_validates_card_and_syncs_question():
     db.refresh(row)
     assert row.prep_card['summary'] == updated_card['summary']
     assert row.first_question == updated_card['directions'][0]['first_questions'][0]
+    from domains.admin.catalog import list_topics
+    listed = list_topics(db, native_language='ko', target_language='en', archived=False,
+                         limit=20, offset=0)['results'][0]
+    assert len(listed['prep_card']['directions']) == 3
+    assert all(len(direction['first_questions']) == 3
+               for direction in listed['prep_card']['directions'])

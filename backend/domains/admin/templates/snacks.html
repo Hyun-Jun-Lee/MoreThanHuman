@@ -10,7 +10,7 @@
     <label>유형<select name="content_type"><option value="">전체</option><option value="regional_variant">지역 표현</option><option value="usage_contrast">용법 비교</option><option value="homonym">동음이의어</option><option value="register_contrast">말투 비교</option><option value="collocation">연어</option><option value="idiomatic_expression">관용 표현</option></select></label>
     <label>상태<select name="status"><option value="">전체</option><option value="reserved">예약</option><option value="draft">초안</option><option value="published">발행</option><option value="archived">보관</option></select></label>
   </form>
-  <p id="catalog-error" class="error" role="alert" hidden></p><div id="catalog-list" class="catalog-list" aria-live="polite"></div>
+  <p id="catalog-error" class="error" role="alert" hidden></p><div id="catalog-list" class="catalog-list snack-grid" aria-live="polite"></div>
   <div class="pager"><button id="catalog-prev" class="text-button" disabled>이전</button><span id="catalog-page"></span><button id="catalog-next" class="text-button" disabled>다음</button></div>
 </section>
 {% endblock %}
