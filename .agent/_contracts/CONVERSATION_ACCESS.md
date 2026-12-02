@@ -1,6 +1,6 @@
-# Conversation Access v3.1 — REVIEW
+# Conversation Access v3.2 — REVIEW
 
-> 문서 갱신: 2026-12-03 · 슬롯 구매 건당 대화권 10회 동봉
+> 문서 갱신: 2026-12-03 · 슬롯 1개당 대화권 10회 동봉
 
 
 회원은 기본 대화창 슬롯 1개와 계정당 한 번 발급되는 체험 대화권 10회를 받아요. 게스트의 활성 대화 1개·누적 5회는 별도 원장이며 회원 전환 시 사용량을 합산하지 않아요. 관리자는 무제한이에요. 회원 제한 rollout은 `CONVERSATION_ACCESS_ENABLED=false`가 기본이며 게스트 제한은 항상 적용해요.
@@ -12,12 +12,12 @@
 | Product ID | 유형 | 지급 |
 |---|---|---|
 | `com.morethanhuman.curitalk.slots.plus.1` | CONSUMABLE | 대화창 슬롯 +1개 + 대화권 10회 |
-| `com.morethanhuman.curitalk.slots.plus.3` | CONSUMABLE | 대화창 슬롯 +3개 + 대화권 10회 |
+| `com.morethanhuman.curitalk.slots.plus.3` | CONSUMABLE | 대화창 슬롯 +3개 + 대화권 30회 |
 | `com.morethanhuman.curitalk.turns.5` | CONSUMABLE | 대화권 5회 충전 |
 | `com.morethanhuman.curitalk.turns.10` | CONSUMABLE | 대화권 10회 충전 |
 | `com.morethanhuman.curitalk.turns.20` | CONSUMABLE | 대화권 20회 충전 |
 
-슬롯 구매 동봉 v3.1 (2026-12-03): 슬롯 +1개·+3개 상품 모두 새 구매 지급 한 건당 대화권 10회를 같은 트랜잭션에서 함께 지급해요. 거래 재검증은 중복 지급하지 않으며 이미 지급된 과거 거래에는 소급 지급하지 않아요. 동봉 대화권은 해당 Apple 거래의 lot으로 기록하며 `paid_turns`에 포함해요.
+슬롯 구매 동봉 v3.2 (2026-12-03): 새 구매 지급 시 슬롯 +1개 상품은 대화권 10회, 슬롯 +3개 상품은 대화권 30회를 같은 트랜잭션에서 함께 지급해요. 거래 재검증은 중복 지급하지 않으며 이미 지급된 과거 거래에는 소급 지급하지 않아요. 동봉 대화권은 해당 Apple 거래의 lot으로 기록하며 `paid_turns`에 포함해요.
 
 - `GET /api/billing/entitlement/`: `plan=member|guest|admin`, `status`, `slot_limit`, `additional_slots`, `remaining_turns`, `trial_turns`, `paid_turns`, `unlimited`, `is_admin`, `source`, `turn_scope=account`, `limit_action`를 반환해요. 회원의 기존 호환 필드 `turn_limit`, `expires_at`은 null이에요. 게스트는 `turn_limit=5`예요.
 - `GET /api/conversations/access/`: `enabled, can_create, used_slots, slot_limit, remaining_slots, locked_count, plan, turn_scope, remaining_turns, trial_turns, paid_turns, limit_action`을 반환해요. 회원의 `locked_count`는 0이에요.

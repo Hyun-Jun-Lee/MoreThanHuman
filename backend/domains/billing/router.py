@@ -1,4 +1,4 @@
-"""tomatalk 구매 API v3.1: 슬롯 구매 건당 대화권 10회를 함께 지급해요."""
+"""tomatalk 구매 API v3.2: 구매한 슬롯 1개당 대화권 10회를 함께 지급해요."""
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session

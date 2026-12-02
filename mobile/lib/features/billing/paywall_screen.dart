@@ -239,8 +239,8 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                                 title: Text(
                                   kind == 'slots'
                                       ? (ko
-                                            ? '대화창 슬롯 +${product.id.split('.').last}개 (대화권 10회 포함)'
-                                            : 'Conversation slots +${product.id.split('.').last} (10 credits included)')
+                                            ? '대화창 슬롯 +${product.id.split('.').last}개 (대화권 ${int.parse(product.id.split('.').last) * 10}회 포함)'
+                                            : 'Conversation slots +${product.id.split('.').last} (${int.parse(product.id.split('.').last) * 10} credits included)')
                                       : (ko
                                             ? '대화권 ${product.id.split('.').last}회 충전'
                                             : '${product.id.split('.').last} conversation credits'),

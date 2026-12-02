@@ -84,7 +84,7 @@ class BillingService:
                 self.db.add(record)
                 self.db.flush()
                 if record.status == 'granted':
-                    turns = 10 if kind == 'slots' else quantity
+                    turns = quantity * 10 if kind == 'slots' else quantity
                     CreditLedger(self.db).grant_turns(profile, turns, source='apple', source_key=tx.transactionId)
             elif tx.revocationDate is not None:
                 self._refund(profile, record)

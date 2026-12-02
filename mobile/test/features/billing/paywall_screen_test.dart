@@ -95,7 +95,7 @@ void main() {
       expect(find.byIcon(Icons.circle_outlined), findsNothing);
       expect(find.text('구매 복원'), findsNothing);
       expect(
-        tester.getTopLeft(find.text('대화창 슬롯 +3개 (대화권 10회 포함)')).dy,
+        tester.getTopLeft(find.text('대화창 슬롯 +3개 (대화권 30회 포함)')).dy,
         greaterThan(tester.getTopLeft(find.text('대화창 슬롯 +1개 (대화권 10회 포함)')).dy),
       );
       expect(

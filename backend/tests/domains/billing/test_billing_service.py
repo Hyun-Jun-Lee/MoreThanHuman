@@ -40,12 +40,13 @@ def test_repeat_and_duplicate_delivery(setup, sku, expected):
     first = service.verify_purchase(user.id, 'jws')
     second = service.verify_purchase(user.id, 'jws')
     assert first == second
+    resource, amount = expected
+    assert first['paid_turns'] == (amount if resource == 'turns' else 10 * amount)
     tx.transactionId = 'two'
     result = service.verify_purchase(user.id, 'jws')
-    resource, amount = expected
     assert result['slot_limit'] == (1 + 2 * amount if resource == 'slots' else 1)
-    assert result['remaining_turns'] == (10 + 2 * amount if resource == 'turns' else 30)
-    assert result['paid_turns'] == (2 * amount if resource == 'turns' else 20)
+    assert result['remaining_turns'] == (10 + 2 * amount if resource == 'turns' else 10 + 20 * amount)
+    assert result['paid_turns'] == (2 * amount if resource == 'turns' else 20 * amount)
     assert db.query(CreditLotModel).filter_by(source='apple').count() == 2
     assert db.query(PurchaseDeliveryModel).count() == 2
 
