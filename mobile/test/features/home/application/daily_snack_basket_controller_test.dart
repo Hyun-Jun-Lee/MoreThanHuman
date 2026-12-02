@@ -23,7 +23,7 @@ void main() {
   late String user;
   late String language;
   late _MemoryWidgetBridge widgetBridge;
-  ProviderContainer create() => ProviderContainer(
+  ProviderContainer create({SnackWidgetBridge? native}) => ProviderContainer(
     overrides: [
       snackBasketResetRepositoryProvider.overrideWithValue(resets),
       snackClockProvider.overrideWithValue(() => now),
@@ -39,7 +39,7 @@ void main() {
       }),
       languageSnacksEnabledProvider.overrideWithValue(true),
       secureStorageBackendProvider.overrideWithValue(storage),
-      snackWidgetBridgeProvider.overrideWithValue(widgetBridge),
+      snackWidgetBridgeProvider.overrideWithValue(native ?? widgetBridge),
       languageSnackRepositoryProvider.overrideWithValue(repository),
       languageSnackCacheProvider.overrideWith(
         (ref) => SecureLanguageSnackCache(
@@ -58,6 +58,25 @@ void main() {
     language = 'en';
     widgetBridge = _MemoryWidgetBridge();
   });
+
+  test(
+    'Android adopts native progress and does not commit failed consumption locally',
+    () async {
+      final native = _NativeBridge();
+      final c = create(native: native);
+      addTearDown(c.dispose);
+      await c.read(dailySnackBasketProvider.future);
+      final controller = c.read(dailySnackBasketProvider.notifier);
+      expect(controller.takeBite(), isNull);
+      native.fail = true;
+      expect(await controller.requestBite(), isNull);
+      expect(c.read(dailySnackBasketProvider).value!.consumed, 0);
+      native.fail = false;
+      expect(await controller.requestBite(), isNotNull);
+      expect(c.read(dailySnackBasketProvider).value!.consumed, 1);
+      expect(native.fullWrites, 0);
+    },
+  );
 
   test(
     'reset fetches new content and ignores a late response after account switch',
@@ -533,4 +552,34 @@ class _MemoryWidgetBridge implements SnackWidgetBridge {
 
   @override
   Future<void> clear() async => value = null;
+}
+
+class _NativeBridge extends AndroidSnackWidgetBridge {
+  Map<String, dynamic> snapshot = {'generation': 'native', 'revision': 0};
+  bool fail = false;
+  int fullWrites = 0;
+  @override
+  Future<String?> read() async => jsonEncode(snapshot);
+  @override
+  Future<void> write(String value) async {
+    fullWrites++;
+  }
+
+  @override
+  Future<Map<String, dynamic>> command(
+    Map<String, dynamic> current,
+    String type, [
+    Map<String, dynamic> fields = const {},
+  ]) async {
+    if (fail) throw StateError('disk full');
+    if (type == 'seed') {
+      snapshot = {...snapshot, ...fields['snapshot'] as Map<String, dynamic>};
+    } else if (type == 'bite') {
+      final basket = snapshot['basket'] as Map<String, dynamic>;
+      snapshot['last_snack'] =
+          (basket['snacks'] as List)[basket['consumed'] as int];
+      basket['consumed'] = 1;
+    }
+    return {...snapshot, '_applied': true};
+  }
 }

@@ -1,3 +1,4 @@
+import 'package:curitalk/features/billing/store_purchase_service.dart';
 import 'package:curitalk/core/copy/copy.dart';
 import 'package:curitalk/app/router/app_router.dart';
 import 'package:flutter/material.dart';
@@ -36,8 +37,7 @@ Future<void> showConversationAccessDialog(
             },
             child: Text(copy.signInToContinueLabel),
           ),
-        if (!guestLimit &&
-            Theme.of(dialogContext).platform == TargetPlatform.iOS)
+        if (!guestLimit && supportsStorePurchases)
           FilledButton(
             onPressed: () {
               Navigator.of(dialogContext).pop();

@@ -1,6 +1,25 @@
 # 운영 가이드
 
-> 최종 갱신: 2026-11-30 · 배포·주간 생성·복구 절차
+> 최종 갱신: 2026-12-02 · Android 릴리스 빌드 v1 · 배포·주간 생성·복구 절차
+
+## Android 릴리스 빌드
+
+2026-12-02 v1: application ID는 `com.morethanhuman.curitalk`, 최소 SDK는 24예요. compile/target SDK와 NDK는 설치한 Flutter SDK의 기본값을 사용해요. 현재 로컬 Flutter 설정은 compile/target 36, NDK 28.2.13676358이며 빌드 결과와 함께 확인해야 해요. Gradle 9.1.0·AGP 9.0.1·Java 17을 사용해요.
+
+1. Android SDK/JDK를 준비하고 `flutter doctor -v`로 경로를 확인해요. SDK가 기본 위치에 없으면 `ANDROID_HOME`을 지정해요.
+2. `mobile/android/key.properties.example`을 `key.properties`로 복사하고 실제 업로드 키 경로·alias·비밀번호를 로컬에서 입력해요. 상대 `storeFile` 경로는 `mobile/android/` 기준이에요. 업로드 키와 Play App Signing 인증서는 별개이며 파일·비밀번호를 저장소에 넣지 않아요.
+3. 무시되는 `mobile/.env.android.prod.json`에 `API_BASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `GOOGLE_SERVER_CLIENT_ID`, `TERMS_OF_USE_URL`을 넣어요. API·Supabase·Android 약관은 HTTPS로 명시해요. `TERMS_OF_USE_URL`에 기본 Apple EULA를 사용할 수 없어요. 개인정보 주소는 실제 배포 주소를 확인하고 필요하면 `PRIVACY_POLICY_URL`·`PRIVACY_POLICY_URL_EN`도 지정해요.
+4. `mobile/`에서 아래 명령을 실행해요. 버전번호는 Play에 올린 이전 값보다 커야 해요.
+
+```bash
+bash scripts/build_android_bundle.sh 1.0.0 1 .env.android.prod.json
+```
+
+결과는 `mobile/build/app/outputs/bundle/release/app-release.aab`예요. 서명·필수 설정 누락은 Gradle에서 실패하며 debug 키로 대체하지 않아요. 이 스크립트는 업로드·공개 배포를 실행하지 않아요. macOS/Linux용 Bash 스크립트이며 Windows에서는 같은 Gradle 검증을 거치는 `flutter build appbundle --release --build-name=... --build-number=... --dart-define-from-file=...`를 사용해요.
+
+앱의 INTERNET·마이크 권한은 main manifest가 소유해요. HTTP는 debug에서만 허용하고 release/profile은 HTTPS만 사용해요. 백업과 기기 이전은 암호화 저장소·로컬 스낵 진행을 포함해 제외해요. 새 기기에서는 재로그인으로 서버 기록을 복구하며 일일 스낵 진행은 이전하지 않아요.
+
+출시 전에는 AAB 서명·merged manifest·실효 SDK·네이티브 라이브러리 호환, Play 내부 트랙 설치·Google 인증서 설정, 실제 약관 URL, Pixel/Samsung에서 아이콘·시작 화면·키보드·뒤로가기·권한·음성 중단을 확인해요. Play 결제·Glance 위젯 코드는 포함돼 있지만 외부 설정·실제 구매·Google 로그인·launcher 검증 전에는 공개 출시하지 않아요. [Flutter 배포 안내](https://docs.flutter.dev/deployment/android)와 [Android 백업 정책](https://developer.android.com/identity/data/autobackup)을 기준으로 재확인해요.
 
 ## 계정 삭제 처리
 
@@ -377,3 +396,17 @@ GROUP BY role;
 - 실기기: 회원 홈에서 안내·닉네임을 마친 뒤 배지를 선택해요. 허용·거부·건너뛰기·프로필 재선택·시스템 설정 해제를 확인하고, 미확인 답변이 여러 개면 아이콘에 합계가 표시되고 각 답변 공개 후 감소해 0이 되는지 확인해요. 앱 복귀·재로그인·계정 전환에서도 이전 계정 배지가 남지 않아야 해요. 게스트에는 선택·설정이 없어야 해요.
 - 지연: 같은 기기·네트워크·서버·모델·입력 조건에서 변경 전후를 반복 측정해요. 기존 latency 로그의 `first_text_frame`과 첫 음성 재생 시점을 같은 기준으로 비교하고, 읽음·미확인 API 또는 native 호출을 늦추거나 실패시켜도 답변 공개·재생·다음 전송이 기다리지 않는지 확인해요. 실행 횟수와 각 측정값을 남기고 증가가 반복되면 원인을 확인해요.
 - DB: 위 migration 절차를 직접 수행하고 적용 revision과 기존 assistant 이관 결과를 기록해요. 적용 후 새 답변은 미확인, 해당 답변을 UI에 공개한 뒤에는 읽음으로 바뀌는지도 확인해요.
+
+## Android 결제 운영 준비 — v1, 2026-12-02
+
+`20261202_0001`은 기존 Apple 지급에 `provider=apple` 기본값을 추가하고 Google 계정 매핑·소비 작업·환불 cursor를 만들어요. 먼저 격리 DB에서 `uv run alembic upgrade head`를 검증해요. Google 데이터가 생긴 뒤 downgrade는 거부해요. 앱은 먼저 서버 잔액을 확정하고 서버가 consume하므로 기존 Apple 클라이언트는 그대로 동작해요.
+
+1. Play Console에 동일한 다섯 일회성 상품을 등록하고 Android Publisher 서비스 계정에 앱 구매 조회·소비 권한을 부여해요. JSON은 `GOOGLE_PLAY_CREDENTIALS_FILE` 경로에 읽기 전용으로 주입해요. Compose 실행 시 별도 override의 `services.api.volumes`에 서버 파일 → 컨테이너 경로 bind mount를 추가해야 해요. 키를 이미지·앱·Git에 넣지 않아요.
+2. RTDN Pub/Sub push 주소는 `/api/billing/google/notifications/`예요. push OIDC 서비스 계정·audience를 ENVIRONMENT 문서와 맞추고 미인증 요청 401, 일시 실패 503 재전송을 확인해요.
+3. `backend/`에서 `uv run python -m scripts.reconcile_google_play_purchases`를 실행해요. 배포 후 서버 scheduler에서 5분마다 실행하고 종료 코드 1·pending_failures 증가를 경보로 연결해요. 이 작업은 실제 Google API와 운영 DB를 사용하므로 로컬 테스트 단계에서는 실행하지 않아요. 컨테이너에서는 자격 증명을 마운트한 api에 `docker compose exec -T api python -m scripts.reconcile_google_play_purchases`를 사용할 수 있어요.
+4. 소비 재시도는 최대 1시간 간격으로 늘어나며 암호화 토큰을 완료까지 보존해요. Voided Purchases는 최대 최근 30일, 마지막 성공 시각에서 1시간 겹쳐 조회하고 모든 페이지를 마친 뒤에만 cursor를 전진해요. 30일 이상 장애가 지속되면 Console 환불 기록과 수동 대조가 필요해요.
+5. `google_purchase_jobs WHERE status='pending'`의 수·최초/최종 처리 시각·attempts, `billing_cursors`의 `google-voided` 시각을 모니터링해요. 토큰 원문은 조회 결과나 로그에 출력하지 않아요. 소비 응답 유실·앱 종료·중복 RTDN·선행 환불·삭제 후 알림을 내부 테스트에서 확인해요.
+
+Android 로그인은 Google과 게스트만 제공해요. Apple 로그인은 iOS 전용이며 Android용 Services ID·Apple 콜백·App Link 설정은 필요하지 않아요.
+
+2026-12-02 현재 업로드 키·운영 공개 설정·콘솔 설정이 제공되지 않았으므로 서명 AAB·내부 트랙 구매·실제 Google 로그인·Pixel/Samsung launcher 검증은 실행하지 않았어요. 로컬 코드·테스트 결과만 출시 완료로 해석하지 않아요.

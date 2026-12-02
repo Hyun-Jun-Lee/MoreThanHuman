@@ -7,13 +7,8 @@ from appstoreserverlibrary.signed_data_verifier import SignedDataVerifier, Verif
 
 from config import Settings
 
-PRODUCTS = {
-    'com.morethanhuman.curitalk.slots.plus.1': ('slots', 1),
-    'com.morethanhuman.curitalk.slots.plus.3': ('slots', 3),
-    'com.morethanhuman.curitalk.turns.5': ('turns', 5),
-    'com.morethanhuman.curitalk.turns.10': ('turns', 10),
-    'com.morethanhuman.curitalk.turns.20': ('turns', 20),
-}
+from domains.billing.products import PRODUCTS
+
 ROOTS = Path(__file__).resolve().parents[2] / 'certs' / 'apple'
 
 

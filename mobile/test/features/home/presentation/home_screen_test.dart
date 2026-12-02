@@ -1,3 +1,5 @@
+import '../../../support/no_snack_widget_bridge.dart';
+import 'package:curitalk/core/storage/snack_widget_bridge.dart';
 import 'package:curitalk/core/notifications/ios_badge_bridge.dart';
 import 'package:curitalk/core/notifications/badge_sync_controller.dart';
 import 'dart:async';
@@ -1456,6 +1458,7 @@ Widget _homeApp({
       tokenStorage ?? _MemoryTokenStorage(tokens: _tokens, deviceId: _deviceId);
   return ProviderScope(
     overrides: [
+      snackWidgetBridgeProvider.overrideWithValue(NoSnackWidgetBridge()),
       if (badgeBridge != null)
         iosBadgeBridgeProvider.overrideWithValue(badgeBridge),
       if (snackClock != null) snackClockProvider.overrideWithValue(snackClock),

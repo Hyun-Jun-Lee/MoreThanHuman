@@ -2,7 +2,7 @@
 from datetime import datetime
 from uuid import uuid4
 
-from sqlalchemy import CheckConstraint, Column, DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import CheckConstraint, Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 
 from database import Base
 
@@ -10,6 +10,7 @@ from database import Base
 class PurchaseDeliveryModel(Base):
     __tablename__ = 'purchase_deliveries'
     transaction_id = Column(String(128), primary_key=True)
+    provider = Column(String(16), nullable=False, default='apple', server_default='apple')
     user_id = Column(String(36), ForeignKey('profiles.id', ondelete='CASCADE'), nullable=False, index=True)
     product_id = Column(String(128), nullable=False)
     environment = Column(String(16), nullable=False)
@@ -36,7 +37,7 @@ class CreditLotModel(Base):
     revoked_at = Column(DateTime)
     __table_args__ = (
         UniqueConstraint('user_id', 'source', 'source_key', name='uq_credit_source'),
-        CheckConstraint("source IN ('trial', 'apple', 'manual')", name='ck_credit_source'),
+        CheckConstraint("source IN ('trial', 'apple', 'google', 'manual')", name='ck_credit_source'),
         CheckConstraint('quantity > 0', name='ck_credit_quantity'),
     )
 
@@ -85,3 +86,31 @@ class PurchaseNotificationModel(Base):
     notification_uuid = Column(String(64), primary_key=True)
     notification_type = Column(String(64), nullable=False)
     received_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class GoogleAccountModel(Base):
+    __tablename__ = 'google_purchase_accounts'
+    account_id = Column(String(64), primary_key=True)
+    user_id = Column(String(36), ForeignKey('profiles.id', ondelete='CASCADE'), nullable=False, index=True)
+    key_version = Column(String(64), nullable=False)
+    __table_args__ = (UniqueConstraint('user_id', 'key_version', name='uq_google_account_version'),)
+
+
+class GooglePurchaseModel(Base):
+    """지급과 같은 트랜잭션에서 기록하는 소비 재시도 작업이에요."""
+    __tablename__ = 'google_purchase_jobs'
+    transaction_id = Column(String(128), primary_key=True)
+    user_id = Column(String(36), nullable=True, index=True)
+    product_id = Column(String(128), nullable=False)
+    encrypted_token = Column(Text, nullable=True)
+    key_version = Column(String(64), nullable=False)
+    status = Column(String(16), nullable=False, default='pending')
+    attempts = Column(Integer, nullable=False, default=0)
+    next_attempt_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class BillingCursorModel(Base):
+    __tablename__ = 'billing_cursors'
+    name = Column(String(64), primary_key=True)
+    completed_at = Column(DateTime, nullable=False)

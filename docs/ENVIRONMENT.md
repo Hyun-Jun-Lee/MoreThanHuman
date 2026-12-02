@@ -1,6 +1,6 @@
 # 환경변수
 
-> 최종 갱신: 2026-11-28 · 환경변수 설명의 단일 기준 문서
+> 최종 갱신: 2026-12-02 · 환경변수 설명의 단일 기준 문서
 
 [빠른 시작](../README.md#실행-준비) · [운영 가이드](OPERATIONS.md)
 
@@ -142,3 +142,14 @@ Compose의 `environment`는 API와 생성 컨테이너에서 ENV=prod, DEBUG=fal
 - 2026-11-15: 관리자 입장 코드의 길이 제한을 제거했어요.
 - 2026-11-15: 관리자 웹 쓰기 요청의 Origin 검사 기준을 명확히 했어요.
 - 2026-09-13: README에서 환경변수 설명을 이관하고 실제 Settings의 필수 항목·기본값과 Compose 설정을 구분했어요.
+
+## Android 연동 설정 — v1, 2026-12-02
+
+| 이름 | 필수 여부 | 기본값 | 용도 |
+|---|---|---|---|
+| `GOOGLE_PLAY_PACKAGE_NAME` | Play 사용 시 | `com.morethanhuman.curitalk` | Publisher API 조회·RTDN 대상 패키지 |
+| `GOOGLE_PLAY_CREDENTIALS_FILE` | Play 사용 시 | 빈 값 | Android Publisher 권한 서비스 계정 JSON의 서버 파일 경로. 컨테이너에는 읽기 전용으로 마운트해요 |
+| `GOOGLE_PLAY_PUBSUB_AUDIENCE` | RTDN 사용 시 | 빈 값 | Pub/Sub push OIDC 토큰의 정확한 audience |
+| `GOOGLE_PLAY_PUBSUB_SERVICE_ACCOUNT` | RTDN 사용 시 | 빈 값 | 검증할 push 서비스 계정 이메일. Google 서명·audience·email_verified도 함께 검사해요 |
+
+`BILLING_HMAC_KEYS`는 Play 계정 식별자와 소비 대기 토큰 암호화에도 사용해요. 암호화 토큰이 남은 키 버전은 삭제하지 않아요. 서비스 계정 JSON·구매 토큰·HMAC 키를 Flutter 공개 설정이나 일반 로그에 넣지 않아요. 릴리스 앱의 `TERMS_OF_USE_URL`은 별도 Android 약관의 공개 HTTPS 주소여야 해요.

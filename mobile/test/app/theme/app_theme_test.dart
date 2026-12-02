@@ -1,3 +1,5 @@
+import 'package:curitalk/features/billing/billing_controller.dart';
+import '../../support/no_billing_controller.dart';
 import 'package:curitalk/app/app.dart';
 import 'package:curitalk/app/theme/app_color_scheme.dart';
 import 'package:curitalk/app/theme/app_semantic_colors.dart';
@@ -73,7 +75,14 @@ void main() {
     testWidgets('is applied at the Curitalk app root', (
       WidgetTester tester,
     ) async {
-      await tester.pumpWidget(const ProviderScope(child: CuritalkApp()));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            billingControllerProvider.overrideWith(NoBillingController.new),
+          ],
+          child: const CuritalkApp(),
+        ),
+      );
 
       final BuildContext context = tester.element(find.byType(Scaffold).first);
       final ThemeData theme = Theme.of(context);

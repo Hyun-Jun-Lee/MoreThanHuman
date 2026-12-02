@@ -22,7 +22,7 @@ from domains.conversation.models import (
     SuggestedStartModel,
 )
 from domains.language_snacks.models import LanguageSnackBasketResetModel
-from shared.billing_models import CreditLotModel, ManualResourceGrantModel, PurchaseDeliveryModel, TurnReservationModel
+from shared.billing_models import CreditLotModel, ManualResourceGrantModel, PurchaseDeliveryModel, TurnReservationModel, GoogleAccountModel, GooglePurchaseModel
 from shared.billing_tombstones import find_tombstone, keyring, remember
 
 
@@ -93,6 +93,14 @@ class AccountDeletionService:
             return
         remember(self.db, 'account', user_id, 'deleted')
         remember(self.db, 'user', user_id, 'deleted')
+        for account in self.db.query(GoogleAccountModel).filter_by(user_id=user_id).all():
+            remember(self.db, 'google_account', account.account_id, 'deleted')
+            self.db.delete(account)
+        for job in self.db.query(GooglePurchaseModel).filter_by(user_id=user_id).all():
+            if job.status == 'pending':
+                job.user_id = None
+            else:
+                self.db.delete(job)
         for delivery in self.db.query(PurchaseDeliveryModel).filter_by(user_id=user_id).all():
             remember(self.db, 'transaction', delivery.transaction_id, 'deleted')
         for model in (TurnReservationModel, CreditLotModel, PurchaseDeliveryModel, ManualResourceGrantModel):

@@ -150,6 +150,10 @@ class Settings(BaseSettings):
     apple_iap_private_key: str | None = Field(default=None, repr=False)
     billing_hmac_keys: dict[str, str] = Field(default_factory=dict, repr=False)
     billing_hmac_current_key: str | None = None
+    google_play_package_name: str = "com.morethanhuman.curitalk"
+    google_play_credentials_file: str | None = Field(default=None, repr=False)
+    google_play_pubsub_audience: str | None = None
+    google_play_pubsub_service_account: str | None = None
 
     # Voice Settings
     stt_provider: str = "openrouter"

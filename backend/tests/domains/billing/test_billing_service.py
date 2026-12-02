@@ -10,7 +10,7 @@ from domains.auth.models import ProfileModel
 from domains.conversation import models
 from domains.grammar import models as grammar_models
 from domains.billing.service import BillingService, PurchaseOwnedByAnotherAccount
-from domains.billing.apple import PRODUCTS
+from domains.billing.products import PRODUCTS
 from shared.billing_models import CreditLotModel, PurchaseDeliveryModel, PurchaseNotificationModel
 from shared.billing_tombstones import remember, find_tombstone
 from shared.credit_ledger import CreditLedger

@@ -349,8 +349,7 @@ class AppCopy {
     'homonym' => isKorean ? '같은 소리, 다른 뜻' : 'Same sound, different meanings',
     'register_contrast' => isKorean ? '상황에 맞는 말투' : 'The right tone',
     'collocation' => isKorean ? '함께 쓰면 자연스러운 말' : 'Words that go together',
-    'idiomatic_expression' =>
-      isKorean ? '표현 속 숨은 뜻' : 'Beyond literal meaning',
+    'idiomatic_expression' => isKorean ? '표현 속 숨은 뜻' : 'Beyond literal meaning',
     _ => languageSnackLabel,
   };
   String get previousLanguageSnackTooltip =>
@@ -548,6 +547,9 @@ class AppCopy {
   String get stopRecordingTooltip => isKorean ? '녹음 중지' : 'Stop recording';
   String get voiceInputTooltip => isKorean ? '음성 입력' : 'Voice input';
   String get cancelRecordingTooltip => isKorean ? '녹음 취소' : 'Cancel recording';
+  String get recordingInterrupted => isKorean
+      ? '앱을 벗어나 녹음을 취소했어요. 다시 녹음해 주세요.'
+      : 'Recording was cancelled when you left the app. Please record again.';
   String get sendMessageTooltip => isKorean ? '메시지 보내기' : 'Send message';
   String pageLabel(int current, int count) =>
       isKorean ? '$count개 중 $current번째 페이지' : 'Page $current of $count';

@@ -560,6 +560,47 @@ void main() {
     expect(find.byTooltip('Voice input'), findsOneWidget);
   });
 
+  testWidgets('backgrounding cancels recording without uploading audio', (
+    WidgetTester tester,
+  ) async {
+    final repository = _FakeConversationRepository();
+    final recorder = _FakeConversationAudioRecorder();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          conversationRepositoryProvider.overrideWithValue(repository),
+          conversationAudioRecorderProvider.overrideWithValue(recorder),
+        ],
+        child: MaterialApp.router(
+          theme: AppTheme.light,
+          routerConfig: _router(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Voice input'));
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(recorder.cancelCount, 1);
+    expect(recorder.stopCount, 0);
+    expect(repository.sentAudioFilenames, isEmpty);
+    expect(find.byTooltip('Voice input'), findsOneWidget);
+    expect(
+      find.text(
+        'Recording was cancelled when you left the app. Please record again.',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets(
     'voice input shows permission denial without recording controls',
     (WidgetTester tester) async {

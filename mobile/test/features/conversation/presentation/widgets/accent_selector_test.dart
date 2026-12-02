@@ -3,6 +3,36 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('Android narrow layout keeps large country names selectable', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    String? selected;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.android),
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: AccentSelector(
+                value: 'us',
+                onChanged: (value) => selected = value,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('United Kingdom'));
+    expect(selected, 'gb');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('flags select the country and expose selection semantics', (
     tester,
   ) async {

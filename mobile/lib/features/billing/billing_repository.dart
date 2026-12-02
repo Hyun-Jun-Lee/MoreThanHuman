@@ -61,6 +61,23 @@ class BillingRepository {
   const BillingRepository(this.client);
   final ApiClient client;
 
+  Future<String> googleAccountId() async => (await client.post<String>(
+    'billing/google/account/',
+    decodeData: (value) {
+      if (value is! Map<String, dynamic> || value['account_id'] is! String) {
+        throw const FormatException('Purchase account is invalid.');
+      }
+      return value['account_id'] as String;
+    },
+  )).data;
+
+  Future<GoogleDelivery> verifyGoogle(String token) async =>
+      (await client.post<GoogleDelivery>(
+        'billing/google/verify/',
+        data: {'purchase_token': token},
+        decodeData: GoogleDelivery.fromJson,
+      )).data;
+
   Future<BillingEntitlement> getEntitlement() async =>
       (await client.get<BillingEntitlement>(
         'billing/entitlement/',
@@ -83,6 +100,30 @@ class BillingRepository {
         decodeData: (value) =>
             value is Map<String, dynamic> && value['terminal'] == true,
       )).data;
+}
+
+class GoogleDelivery {
+  const GoogleDelivery({
+    required this.terminal,
+    required this.consumed,
+    required this.status,
+  });
+  factory GoogleDelivery.fromJson(Object? value) {
+    if (value is! Map<String, dynamic> ||
+        value['terminal'] is! bool ||
+        value['consumed'] is! bool ||
+        value['delivery_status'] is! String) {
+      throw const FormatException('Google delivery is invalid.');
+    }
+    return GoogleDelivery(
+      terminal: value['terminal'] as bool,
+      consumed: value['consumed'] as bool,
+      status: value['delivery_status'] as String,
+    );
+  }
+  final bool terminal;
+  final bool consumed;
+  final String status;
 }
 
 final billingRepositoryProvider = Provider<BillingRepository>(

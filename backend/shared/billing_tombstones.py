@@ -6,7 +6,7 @@ from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
 from config import get_settings
-from shared.billing_models import BillingTombstoneModel
+from shared.billing_models import BillingTombstoneModel, GooglePurchaseModel
 
 
 class TombstoneKeysMissing(RuntimeError):
@@ -26,6 +26,8 @@ def validate_key_versions(db: Session) -> None:
     """Retained tombstones must stay searchable across key rotation."""
     _, keys = keyring()
     retained = {row[0] for row in db.query(BillingTombstoneModel.key_version).distinct()}
+    retained.update(row[0] for row in db.query(GooglePurchaseModel.key_version).filter(
+        GooglePurchaseModel.encrypted_token.isnot(None)).distinct())
     if retained - keys.keys():
         raise TombstoneKeysMissing("Retained billing HMAC key versions are missing")
 

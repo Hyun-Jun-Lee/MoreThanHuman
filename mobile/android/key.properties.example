@@ -1,0 +1,5 @@
+# Copy to key.properties (ignored). storeFile is relative to android/ or absolute.
+storeFile=/absolute/path/to/upload-keystore.jks
+storePassword=REPLACE_LOCALLY
+keyAlias=upload
+keyPassword=REPLACE_LOCALLY

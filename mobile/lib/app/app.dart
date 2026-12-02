@@ -1,3 +1,4 @@
+import 'package:curitalk/features/billing/store_purchase_service.dart';
 import 'package:curitalk/app/router/app_router.dart';
 import 'package:curitalk/app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
@@ -8,7 +9,6 @@ import 'package:curitalk/features/billing/billing_controller.dart';
 import 'package:curitalk/features/billing/billing_repository.dart';
 import 'package:curitalk/features/conversation/data/conversation_access_repository.dart';
 import 'package:curitalk/features/onboarding/application/onboarding_controller.dart';
-import 'package:flutter/foundation.dart';
 import 'package:curitalk/core/notifications/badge_sync_controller.dart';
 
 class CuritalkApp extends ConsumerStatefulWidget {
@@ -37,7 +37,7 @@ class _CuritalkAppState extends ConsumerState<CuritalkApp>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       ref.read(badgeSyncControllerProvider).refresh();
-      if (defaultTargetPlatform == TargetPlatform.iOS) {
+      if (supportsStorePurchases) {
         ref.read(billingControllerProvider.notifier).retryPendingPurchases();
       }
       ref.invalidate(billingEntitlementProvider);
@@ -49,7 +49,7 @@ class _CuritalkAppState extends ConsumerState<CuritalkApp>
   @override
   Widget build(BuildContext context) {
     ref.watch(badgeSyncControllerProvider);
-    if (defaultTargetPlatform == TargetPlatform.iOS) {
+    if (supportsStorePurchases) {
       ref.watch(billingControllerProvider);
     }
     ref.listen(authControllerProvider, (previous, next) {
