@@ -60,7 +60,7 @@ class ConversationMessageTile extends ConsumerWidget {
           typing: !isUser && revealText,
           minVisibleChars: minVisibleChars,
           onVisibleChars: onVisibleChars,
-          footer:
+          below:
               !isUser &&
                   (message.audio != null ||
                       (message.audioAvailable && onReplayAudio != null))
@@ -74,7 +74,7 @@ class ConversationMessageTile extends ConsumerWidget {
               : null,
         ),
         if (isUser && !message.isLocalPending) ...<Widget>[
-          const SizedBox(height: AppSpacing.xs),
+          const SizedBox(height: AppSpacing.xxs),
           _GrammarFeedbackSlot(message: message),
         ],
         if (!isUser && message.audioError != null) ...<Widget>[
@@ -165,7 +165,10 @@ class _AssistantAudioSlotState extends ConsumerState<_AssistantAudioSlot> {
         _phase == _AssistantAudioPhase.playing;
     final AppCopy copy = AppCopy.of(context);
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.xs),
+      padding: const EdgeInsets.only(
+        top: AppSpacing.xxs,
+        left: AppSpacing.xs,
+      ),
       child: Tooltip(
         message: isBusy ? copy.stopAudioResponseLabel : copy.audioReplayLabel,
         child: IconButton(
@@ -174,7 +177,7 @@ class _AssistantAudioSlotState extends ConsumerState<_AssistantAudioSlot> {
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints.tightFor(width: 32, height: 32),
           style: IconButton.styleFrom(
-            backgroundColor: AppPalette.blockLime,
+            backgroundColor: Colors.transparent,
             foregroundColor: AppPalette.ink,
             minimumSize: const Size.square(32),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -372,11 +375,15 @@ class _ExpandableGrammarFeedbackState
               child: const SizedBox(
                 width: AppSize.touchTarget,
                 height: AppSize.touchTarget,
-                child: Center(
-                  child: Icon(
-                    Icons.error_outline_rounded,
-                    color: AppPalette.semanticError,
-                    size: AppSize.icon,
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: Padding(
+                    padding: EdgeInsets.only(top: AppSpacing.xxs),
+                    child: Icon(
+                      Icons.error_outline_rounded,
+                      color: AppPalette.semanticError,
+                      size: AppSize.icon,
+                    ),
                   ),
                 ),
               ),

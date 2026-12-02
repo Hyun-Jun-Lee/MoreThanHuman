@@ -616,6 +616,7 @@ class ConversationController extends AsyncNotifier<ConversationState> {
       ref.invalidate(conversationTurnAccessProvider(conversationId));
       ref.invalidate(conversationAccessProvider);
       ref.invalidate(billingEntitlementProvider);
+      ref.read(badgeSyncControllerProvider).refresh();
     } on Object catch (error) {
       final bool limitReached = _isTurnLimitError(error);
       final bool locked =
@@ -718,6 +719,7 @@ class ConversationController extends AsyncNotifier<ConversationState> {
       ref.invalidate(conversationTurnAccessProvider(conversationId));
       ref.invalidate(conversationAccessProvider);
       ref.invalidate(billingEntitlementProvider);
+      ref.read(badgeSyncControllerProvider).refresh();
     } on Object catch (error) {
       final bool limitReached = _isTurnLimitError(error);
       final bool locked =
@@ -846,6 +848,7 @@ class ConversationController extends AsyncNotifier<ConversationState> {
             if (userId is! String || committedText is! String) {
               throw const FormatException('Invalid committed user message.');
             }
+            ref.read(badgeSyncControllerProvider).refresh();
             final replacement = ConversationMessage(
               id: userId,
               conversationId: conversationId,

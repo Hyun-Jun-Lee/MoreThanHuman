@@ -151,20 +151,20 @@ void main() {
       (image.image as AssetImage).assetName,
       'assets/images/splash/toma_talk.png',
     );
-    final Text title = tester.widget<Text>(find.text('오늘의 토마톡!'));
+    final Text title = tester.widget<Text>(find.text('하루에 토마토 하나,\n오늘의 토마톡!'));
     expect(title.textAlign, TextAlign.center);
     expect(title.style?.fontFamily, AppTypography.button.fontFamily);
     expect(title.style?.fontSize, AppTypography.button.fontSize);
     expect(title.style?.fontWeight, AppTypography.button.fontWeight);
-    expect(find.text('오늘의 토마톡!'), findsOneWidget);
+    expect(find.text('하루에 토마토 하나,\n오늘의 토마톡!'), findsOneWidget);
     final Rect brand = tester.getRect(
       find.byKey(const ValueKey('splash-brand-group')),
     );
     final Rect screen = tester.getRect(find.byType(Scaffold));
     expect(brand.center.dx, closeTo(screen.center.dx, 1));
-    expect(brand.center.dy, lessThan(screen.center.dy - 75));
+    expect(brand.center.dy, lessThan(screen.center.dy - 50));
     expect(
-      tester.getTopLeft(find.text('오늘의 토마톡!')).dy,
+      tester.getTopLeft(find.text('하루에 토마토 하나,\n오늘의 토마톡!')).dy,
       greaterThan(
         tester
             .getBottomLeft(find.byKey(const ValueKey('splash-image-viewport')))
@@ -192,6 +192,6 @@ void main() {
     await tester.pump();
 
     expect(find.byIcon(Icons.refresh), findsOneWidget);
-    expect(find.text('오늘의 토마톡!'), findsOneWidget);
+    expect(find.text('하루에 토마토 하나,\n오늘의 토마톡!'), findsOneWidget);
   });
 }

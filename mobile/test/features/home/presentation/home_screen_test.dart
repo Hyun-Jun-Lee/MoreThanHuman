@@ -401,7 +401,7 @@ void main() {
     expect(find.byType(NavigationBar), findsNothing);
     expect(find.byType(FloatingActionButton), findsNothing);
     expect(find.byType(CircleAvatar), findsNothing);
-    expect(find.text('KR -> EN'), findsOneWidget);
+    expect(find.text('KR → EN'), findsOneWidget);
     final logo = find.byKey(const ValueKey('home-brand-logo'));
     expect(logo, findsOneWidget);
     expect(find.text('tomatalk'), findsNothing);
@@ -412,7 +412,7 @@ void main() {
     );
     expect(tester.getTopLeft(logo).dx, AppSpacing.screenPadding - 8);
     expect(
-      tester.getTopRight(find.text('KR -> EN')).dx,
+      tester.getTopRight(find.text('KR → EN')).dx,
       greaterThan(tester.getTopRight(logo).dx),
     );
     expect(find.text('Conversation 3'), findsOneWidget);

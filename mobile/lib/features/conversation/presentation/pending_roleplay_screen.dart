@@ -1,8 +1,8 @@
 import 'dart:async';
+import 'package:curitalk/features/conversation/presentation/widgets/conversation_app_bar.dart';
 
 import 'package:curitalk/app/router/app_router.dart';
 import 'package:curitalk/app/theme/tokens/tokens.dart';
-import 'package:curitalk/core/copy/copy.dart';
 import 'package:curitalk/core/widgets/widgets.dart';
 import 'package:curitalk/features/conversation/application/start_conversation_controller.dart';
 import 'package:curitalk/features/conversation/presentation/widgets/widgets.dart';
@@ -48,7 +48,6 @@ class _PendingRoleplayScreenState extends ConsumerState<PendingRoleplayScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final copy = AppCopy.of(context);
     final preview = ref.watch(startStreamPreviewProvider(widget.requestId));
     if (!_leaving) {
       if (preview == null) {
@@ -75,15 +74,10 @@ class _PendingRoleplayScreenState extends ConsumerState<PendingRoleplayScreen> {
     }
 
     return AppScaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: copy.backLabel,
-          icon: const Icon(Icons.arrow_back_rounded),
-          onPressed: () => context.pop(),
-        ),
-        title: Text(copy.conversationTitle),
-      ),
+      backgroundColor: AppPalette.blockLimeSoft,
+      appBar: ConversationAppBar(onBack: () => context.pop()),
       bottomNavigationBar: AppBottomActionBar(
+        backgroundColor: AppPalette.blockLimeSoft,
         child: ChatComposer(
           controller: _composerController,
           enabled: false,

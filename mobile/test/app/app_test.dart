@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:curitalk/core/widgets/app_primary_button.dart';
 import 'package:curitalk/app/router/app_router.dart';
 import 'package:curitalk/features/history/data/conversation_history_repository.dart';
 
@@ -238,6 +239,55 @@ void main() {
     expect(suggestedNickname, matches(RegExp(r'^[가-힣]{1,20}$')));
   });
 
+  for (final method in ['google', 'apple']) {
+    testWidgets('$method login shows loading only on the clicked button', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      try {
+        final google = Completer<GoogleIdentityTokens?>();
+        final apple = Completer<AppleIdentityTokens?>();
+        await tester.pumpWidget(
+          _appScope(
+            tokenStorage: _MemoryTokenStorage(),
+            onboardingStorage: _MemoryOnboardingStorage(true),
+            authRepository: _FakeAuthRepository(),
+            supabaseAuth: _FakeSupabaseAuthService(),
+            googleIdentityService: _FakeGoogleIdentityService(pending: google),
+            appleIdentityService: _FakeAppleIdentityService(pending: apple),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Profile'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(ValueKey('$method-login-button')));
+        await tester.pump();
+        for (final buttonMethod in ['google', 'apple', 'guest']) {
+          final button = tester.widget<AppPrimaryButton>(
+            find.byKey(ValueKey('$buttonMethod-login-button')),
+          );
+          expect(button.isLoading, buttonMethod == method);
+          expect(button.onPressed, isNull);
+        }
+        if (method == 'google') {
+          google.complete(null);
+        } else {
+          apple.complete(null);
+        }
+        await tester.pumpAndSettle();
+        for (final buttonMethod in ['google', 'apple', 'guest']) {
+          final button = tester.widget<AppPrimaryButton>(
+            find.byKey(ValueKey('$buttonMethod-login-button')),
+          );
+          expect(button.isLoading, isFalse);
+          expect(button.onPressed, isNotNull);
+        }
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  }
+
   testWidgets('iOS Apple login creates a Supabase session and opens Home', (
     WidgetTester tester,
   ) async {
@@ -433,7 +483,7 @@ void main() {
 
     expect(find.text('내가 고른 주제로\n대화해요.'), findsOneWidget);
     expect(
-      find.text('나에게 중요한 이야기를 나누며 회화를 연습해요. 관심사가 대화를 이끌어요.'),
+      find.text('나에게 중요한 이야기를 나누며 회화를 연습해요.\n관심사가 대화를 이끌어요.'),
       findsOneWidget,
     );
     expect(find.text('Google로 계속하기'), findsOneWidget);
@@ -745,22 +795,29 @@ ProviderScope _appScope({
 }
 
 class _FakeAppleIdentityService implements AppleIdentityService {
-  const _FakeAppleIdentityService();
+  const _FakeAppleIdentityService({this.pending});
+
+  final Completer<AppleIdentityTokens?>? pending;
 
   @override
-  Future<AppleIdentityTokens?> signIn() async => const AppleIdentityTokens(
-    idToken: 'apple-id-token',
-    rawNonce: 'raw-nonce',
-  );
+  Future<AppleIdentityTokens?> signIn() async => pending != null
+      ? await pending!.future
+      : const AppleIdentityTokens(
+          idToken: 'apple-id-token',
+          rawNonce: 'raw-nonce',
+        );
 }
 
 class _FakeGoogleIdentityService implements GoogleIdentityService {
-  const _FakeGoogleIdentityService({this.signInError});
+  const _FakeGoogleIdentityService({this.signInError, this.pending});
+
+  final Completer<GoogleIdentityTokens?>? pending;
 
   final Object? signInError;
 
   @override
   Future<GoogleIdentityTokens?> signIn() async {
+    if (pending != null) return pending!.future;
     final Object? error = signInError;
     if (error != null) {
       throw error;

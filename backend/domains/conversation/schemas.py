@@ -24,7 +24,7 @@ class ReadRepliesRequest(BaseModel):
 
 
 class UnreadReplies(BaseModel):
-    unread_count: int = Field(ge=0)
+    unread_count: int = Field(ge=0, description="AI replies awaiting a later user response, regardless of read status")
 
 
 class StartFreeChatRequest(BaseModel):
@@ -126,7 +126,7 @@ class Conversation(BaseModel):
     message_count: int
     status: ConversationStatus
     locked: bool = False
-    has_unread_reply: bool = False
+    has_unread_reply: bool = Field(default=False, description="Whether an AI reply awaits a later user response")
     created_at: datetime
     updated_at: datetime
 

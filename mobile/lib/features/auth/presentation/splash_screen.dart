@@ -90,7 +90,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     final bool hasError = auth.hasError || onboarding.hasError;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFFF1EFE9),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
@@ -99,8 +99,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
               math.min(
                 600,
                 math.min(
-                  constraints.maxWidth,
-                  (constraints.maxHeight - 40) / 0.62,
+                  constraints.maxWidth * 0.8,
+                  (constraints.maxHeight - 80) / 0.62,
                 ),
               ),
             );
@@ -109,7 +109,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                 ScaleTransition(
                   scale: _scale,
                   child: Align(
-                    alignment: const Alignment(0, -0.35),
+                    alignment: const Alignment(0, -0.23),
                     child: SizedBox(
                       key: const ValueKey('splash-brand-group'),
                       width: imageWidth,
@@ -128,11 +128,12 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                               ),
                             ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 24),
                           Text(
-                            '오늘의 토마톡!',
+                            '하루에 토마토 하나,\n오늘의 토마톡!',
                             textAlign: TextAlign.center,
                             style: AppTypography.button.copyWith(
+                              height: 1.5,
                               color: Theme.of(context).colorScheme.onSurface,
                             ),
                           ),

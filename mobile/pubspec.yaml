@@ -78,6 +78,7 @@ flutter:
   assets:
     - assets/images/flags/
     - 'logo_img/KakaoTalk_Photo_2026-10-08-22-20-21 002.png'
+    - 'logo_img/KakaoTalk_Photo_2026-10-08-22-19-23 001.png'
     - assets/images/snack_tomato/
     - assets/images/loading/
     - assets/images/topic_prep/

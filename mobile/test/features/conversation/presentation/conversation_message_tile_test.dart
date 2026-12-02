@@ -204,10 +204,13 @@ void main() {
     );
     final Rect audioIconRect = tester.getRect(audioIconFinder);
     final Rect bubbleRect = tester.getRect(bubbleFinder);
-    expect(audioIconRect.right, closeTo(bubbleRect.right - AppSpacing.lg, 0.1));
     expect(
-      audioIconRect.bottom,
-      closeTo(bubbleRect.bottom - AppSpacing.md, 0.1),
+      audioIconRect.left,
+      closeTo(bubbleRect.left + AppSpacing.xs, 0.1),
+    );
+    expect(
+      audioIconRect.top,
+      closeTo(bubbleRect.bottom + AppSpacing.xxs, 0.1),
     );
 
     await tester.tap(find.byTooltip('Replay response'));
@@ -253,7 +256,7 @@ void main() {
     expect(autoPlayStartedCount, 1);
   });
 
-  testWidgets('stops assistant audio playback from the bubble icon', (
+  testWidgets('stops assistant audio playback from the speaker button', (
     WidgetTester tester,
   ) async {
     final Completer<void> playCompleter = Completer<void>();

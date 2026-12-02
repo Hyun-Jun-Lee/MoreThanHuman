@@ -15,6 +15,7 @@ class AppScaffold extends StatelessWidget {
     this.safeAreaTop,
     this.safeAreaBottom,
     this.resizeToAvoidBottomInset = true,
+    this.extendBodyBehindAppBar = false,
     super.key,
   });
 
@@ -28,6 +29,7 @@ class AppScaffold extends StatelessWidget {
   final bool? safeAreaTop;
   final bool? safeAreaBottom;
   final bool resizeToAvoidBottomInset;
+  final bool extendBodyBehindAppBar;
 
   @override
   Widget build(BuildContext context) {
@@ -35,6 +37,7 @@ class AppScaffold extends StatelessWidget {
       appBar: appBar,
       backgroundColor: backgroundColor,
       resizeToAvoidBottomInset: resizeToAvoidBottomInset,
+      extendBodyBehindAppBar: extendBodyBehindAppBar,
       body: SafeArea(
         top: safeAreaTop ?? appBar == null,
         bottom: safeAreaBottom ?? bottomNavigationBar == null,

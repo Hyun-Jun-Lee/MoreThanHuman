@@ -136,7 +136,7 @@ class LearningLanguageContext {
   }
 
   String shortPairLabel() {
-    return '${nativeLanguage.shortCode} -> ${targetLanguage.shortCode}';
+    return '${nativeLanguage.shortCode} → ${targetLanguage.shortCode}';
   }
 
   String helperText(String localeCode) {

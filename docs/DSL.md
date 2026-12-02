@@ -1,6 +1,6 @@
 # tomatalk Backend DSL
 
-> 최종 갱신: 2026-11-30 · 범위: FastAPI 백엔드 API + Flutter 모바일 연동
+> 최종 갱신: 2026-12-02 · 범위: FastAPI 백엔드 API + Flutter 모바일 연동
 
 사용자 클라이언트는 `mobile/`의 Flutter 기반 모바일 앱으로 개발해요. 이 문서는 모바일 앱이 연동할 백엔드 도메인, 데이터 모델, API 계약을 정의해요.
 
@@ -654,7 +654,7 @@ AudioContinue  = POST /api/conversations/{id}/turn/        multipart { audio_fil
 
 모바일 v1은 문법 피드백 수신에 SSE보다 polling을 우선해요. 앱은 `ConversationResponse.message_id` 또는 `MessageResponse.message_id`를 받은 뒤 `GET /api/grammar/message/{message_id}/`를 반복 호출하고, `404`를 pending 또는 접근 불가 상태로 처리해요. SSE 스트림은 실시간성이 더 중요해질 때 선택적으로 사용해요.
 
-`GET /api/conversations/`는 `updated_at desc`로 정렬된 `PaginatedConversations`를 반환해요. 2026-11-27 목록 계약 v1.1부터 각 항목에 `has_unread_reply: boolean`을 포함해요. 회원 소유 대화에 읽지 않은 assistant 메시지가 있으면 true, 게스트는 false이며 슬롯·대화권 잔액과 무관해요. 페이지의 대화 ID를 한 번의 집계 조회로 확인해요. 구버전 서버 응답에서 필드가 없으면 새 모바일은 false로 처리해요.
+`GET /api/conversations/`는 `updated_at desc`로 정렬된 `PaginatedConversations`를 반환해요. 2026-12-02 목록 계약 v1.2부터 각 항목에 `has_unread_reply: boolean`을 포함해요. 회원 소유 대화에 이후 사용자 발화가 없는 assistant 메시지가 있으면 true, 게스트는 false이며 슬롯·대화권 잔액과 무관해요. 페이지의 대화 ID를 한 번의 집계 조회로 확인해요. 구버전 서버 응답에서 필드가 없으면 새 모바일은 false로 처리해요.
 
 `GET /api/conversations/{id}/messages/`는 `created_at asc`로 정렬된 `PaginatedMessages`를 반환해요.
 
@@ -958,6 +958,8 @@ module LLM {
 
 ## 문서 변경 기록
 
+- 2026-12-02: 배지 조회·목록·읽음 응답의 개수를 읽음과 무관한 미답장 AI 메시지 기준으로 변경했어요.
+
 - 2026-12-01: 관리자 추천 상세·언어쌍 필터와 유형별 스낵 카드 표시를 추가했어요.
 - 2026-12-01: 관리자 추천 주제·스낵 수정과 보관 API를 추가하고 구조 검증·충돌·CSRF 계약을 명시했어요.
 - 2026-12-01: 관리자 추천 주제·스낵·사용자별 구매 목록의 세션 보호, 필터와 페이지 조회 계약을 추가했어요.
@@ -995,7 +997,7 @@ module LLM {
 - 2026-09-13: README의 상세 API 안내를 통합하고 환경변수 상세는 ENVIRONMENT.md로 분리했어요. API 동작 자체는 변경하지 않았어요.
 
 
-### 미확인 AI 답변·읽음 API v2 (2026-11-30)
+### 미답장 AI 답변 배지·읽음 API v3 (2026-12-02)
 
 `messages.read_at`은 nullable UTC 읽음 시각이에요. 기존 assistant 메시지는 배포 migration에서 읽음으로 이관하며 새 답변은 미확인으로 저장해요.
 
@@ -1004,6 +1006,6 @@ module LLM {
 | `GET /api/conversations/unread/` | Bearer | `{unread_count: integer}` |
 | `POST /api/conversations/{id}/read/` | Bearer, `{message_ids: UUID[]}` (1–100개) | `{unread_count: integer}` |
 
-회원·관리자는 슬롯·대화권 잔액과 무관하게 모든 소유 대화의 미확인 assistant 메시지 수를 집계하고 게스트의 배지 개수는 항상 0이에요. 읽음은 해당 소유 대화의 명시한 assistant ID에만 적용하며 반복 요청은 읽음 시각을 바꾸지 않아요. 타 계정 대화는 404, 잠긴 게스트 대화는 409, 입력 오류는 422예요. 타 대화 ID·사용자 메시지는 무시해요. 새로 도착한 다른 답변은 미확인으로 남아요. AI 처리 동의는 조회·읽음의 선행 조건이 아니에요.
+회원·관리자는 슬롯·대화권 잔액과 무관하게 모든 소유 대화의 미답장 assistant 메시지 수를 집계하고 게스트의 배지 개수는 항상 0이에요. 읽음은 해당 소유 대화의 명시한 assistant ID에만 적용하며 반복 요청은 읽음 시각을 바꾸지 않아요. 타 계정 대화는 404, 잠긴 게스트 대화는 409, 입력 오류는 422예요. 타 대화 ID·사용자 메시지는 무시해요. 읽음 저장은 배지를 해제하지 않아요. 같은 대화의 USER 메시지 시각이 해당 AI 메시지 시각 이상일 때 답장한 것으로 판단해 집계에서 제외해요. 새 AI 답변은 다시 집계해요. 기존 `unread_count`·`has_unread_reply` 필드명과 경로는 유지하며 기존 기록에도 적용해요. AI 처리 동의는 조회·읽음의 선행 조건이 아니에요.
 
 화면·권한·동시성 계약은 [iOS 미확인 배지](../.agent/_contracts/IOS_UNREAD_BADGE.md)를 따라요.

@@ -14,6 +14,7 @@ class ChatBubble extends StatelessWidget {
     required this.message,
     required this.speaker,
     this.footer,
+    this.below,
     this.semanticLabel,
     this.typing = false,
     this.minVisibleChars = 0,
@@ -24,6 +25,7 @@ class ChatBubble extends StatelessWidget {
   final String message;
   final ChatSpeaker speaker;
   final Widget? footer;
+  final Widget? below;
   final String? semanticLabel;
   final bool typing;
   final int minVisibleChars;
@@ -58,49 +60,55 @@ class ChatBubble extends StatelessWidget {
             alignment: _isUser ? Alignment.centerRight : Alignment.centerLeft,
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: availableWidth * 0.85),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: backgroundColor,
-                  border: _isUser
-                      ? null
-                      : Border.all(
-                          color: Theme.of(context).colorScheme.outlineVariant,
-                          width: AppBorderWidth.hairline,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ClipPath(
+                    clipper: _ChatBubbleClipper(isUser: _isUser),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(color: backgroundColor),
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          AppSpacing.lg +
+                              (_isUser ? 0 : _ChatBubbleClipper.tailWidth),
+                          AppSpacing.md,
+                          AppSpacing.lg +
+                              (_isUser ? _ChatBubbleClipper.tailWidth : 0),
+                          AppSpacing.md,
                         ),
-                  borderRadius: const BorderRadius.all(
-                    Radius.circular(AppRadius.xl),
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg,
-                    vertical: AppSpacing.md,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      if (typing)
-                        _StreamingParagraphText(
-                          rawText: message,
-                          minVisibleChars: minVisibleChars,
-                          onVisibleChars: onVisibleChars,
-                          style: AppTypography.bodySm.copyWith(
-                            color: foregroundColor,
-                          ),
-                        )
-                      else
-                        AppParagraphText(
-                          text: displayMessage,
-                          style: AppTypography.bodySm.copyWith(
-                            color: foregroundColor,
-                          ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            if (typing)
+                              _StreamingParagraphText(
+                                rawText: message,
+                                minVisibleChars: minVisibleChars,
+                                onVisibleChars: onVisibleChars,
+                                style: AppTypography.bodySm.copyWith(
+                                  color: foregroundColor,
+                                ),
+                              )
+                            else
+                              AppParagraphText(
+                                text: displayMessage,
+                                style: AppTypography.bodySm.copyWith(
+                                  color: foregroundColor,
+                                ),
+                              ),
+                            if (footer != null)
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: footer!,
+                              ),
+                          ],
                         ),
-                      if (footer != null)
-                        Align(alignment: Alignment.centerRight, child: footer!),
-                    ],
+                      ),
+                    ),
                   ),
-                ),
+                  ?below,
+                ],
               ),
             ),
           ),
@@ -108,6 +116,45 @@ class ChatBubble extends StatelessWidget {
       },
     );
   }
+}
+
+// 꼬리 공간을 레이아웃 안에 확보해 긴 메시지와 다시 듣기 버튼이 잘리지 않아요.
+class _ChatBubbleClipper extends CustomClipper<Path> {
+  const _ChatBubbleClipper({required this.isUser});
+
+  static const double tailWidth = 8;
+  final bool isUser;
+
+  @override
+  Path getClip(Size size) {
+    final body = Rect.fromLTRB(
+      isUser ? 0 : tailWidth,
+      0,
+      size.width - (isUser ? tailWidth : 0),
+      size.height,
+    );
+    final path = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(body, const Radius.circular(AppRadius.lg)),
+      );
+    final edge = isUser ? body.right : body.left;
+    final direction = isUser ? 1.0 : -1.0;
+    final tail = Path()
+      ..moveTo(edge - direction * 4, 12)
+      ..quadraticBezierTo(edge, 16, edge + direction * tailWidth, 14)
+      ..quadraticBezierTo(
+        edge + direction * tailWidth,
+        24,
+        edge - direction * 4,
+        30,
+      )
+      ..close();
+    return Path.combine(PathOperation.union, path, tail);
+  }
+
+  @override
+  bool shouldReclip(_ChatBubbleClipper oldClipper) =>
+      oldClipper.isUser != isUser;
 }
 
 class _StreamingParagraphText extends StatefulWidget {

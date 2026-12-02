@@ -13,6 +13,7 @@ import 'package:curitalk/features/conversation/data/conversation_access_reposito
 import 'package:curitalk/features/conversation/domain/conversation_models.dart';
 import 'package:curitalk/features/conversation/domain/conversation_repository.dart';
 import 'package:curitalk/features/conversation/presentation/widgets/widgets.dart';
+import 'package:curitalk/features/conversation/presentation/widgets/conversation_app_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -34,6 +35,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   late final StartStreamPreviewController _startPreviewController;
   ConversationController? _conversationController;
   Timer? _recordingTimer;
+  Timer? _recoveryTimer;
   _VoiceInputState _voiceInput = const _VoiceInputState.idle();
 
   @override
@@ -49,11 +51,22 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     _startPreviewController = ref.read(
       startStreamPreviewProvider(widget.conversationId).notifier,
     );
+    _recoveryTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      final lifecycle = WidgetsBinding.instance.lifecycleState;
+      if (lifecycle != null && lifecycle != AppLifecycleState.resumed) return;
+      final preview = ref.read(
+        startStreamPreviewProvider(widget.conversationId),
+      );
+      if (preview?.isActive == true) return;
+      unawaited(_conversationController?.recoverUncertainTurn());
+    });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _recoveryTimer?.cancel();
     _recordingTimer?.cancel();
     if (_voiceInput.isRecordingActive) {
       unawaited(_recorder.cancel());
@@ -173,14 +186,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     );
 
     return AppScaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: copy.backLabel,
-          icon: const Icon(Icons.arrow_back_rounded),
-          onPressed: _goBack,
-        ),
-        title: Text(copy.conversationTitle),
-      ),
+      backgroundColor: AppPalette.blockLimeSoft,
+      extendBodyBehindAppBar: true,
+      safeAreaTop: false,
+      appBar: ConversationAppBar(onBack: _goBack),
       padding: EdgeInsets.zero,
       safeAreaBottom: false,
       body: Column(
@@ -194,6 +203,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
             ),
           ),
           AppBottomActionBar(
+            backgroundColor: AppPalette.blockLimeSoft,
             child: ChatComposer(
               controller: _composerController,
               enabled:
@@ -528,6 +538,8 @@ class _ConversationMessageListState
         state.failedMessage == null &&
         state.failedAudioFile == null &&
         state.failureReason == null &&
+        state.pendingTurnId == null &&
+        state.pendingRequestId == null &&
         !state.isSending) {
       final AppCopy copy = AppCopy.of(context);
       return AppAsyncStateView.empty(
@@ -596,7 +608,9 @@ class _ConversationMessageListState
         ),
         const SizedBox(height: AppSpacing.md),
       ],
-      if (state.isSending) ...<Widget>[
+      if (state.isSending ||
+          state.pendingTurnId != null ||
+          state.pendingRequestId != null) ...<Widget>[
         const TypingIndicator(),
         const SizedBox(height: AppSpacing.md),
       ],
@@ -622,27 +636,6 @@ class _ConversationMessageListState
                   }
                 },
         ),
-      if (state.pendingTurnId != null ||
-          state.pendingRequestId != null) ...<Widget>[
-        AppColorBlockCard(
-          color: AppPalette.blockCream,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              const Text('답변 상태를 확인하고 있어요.', style: AppTypography.bodySm),
-              TextButton(
-                onPressed: () => ref
-                    .read(
-                      conversationControllerProvider(conversationId).notifier,
-                    )
-                    .refreshTurnStatus(),
-                child: const Text('상태 확인'),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-      ],
       if (widget.turnLimitReached &&
           state.failureReason !=
               ConversationSendFailureReason.turnLimitReached &&
@@ -722,6 +715,9 @@ class _ConversationMessageListState
     return ListView(
       controller: _scrollController,
       reverse: true,
+      padding: EdgeInsets.only(
+        top: MediaQuery.viewPaddingOf(context).top + kToolbarHeight,
+      ),
       children: children.reversed.toList(growable: false),
     );
   }

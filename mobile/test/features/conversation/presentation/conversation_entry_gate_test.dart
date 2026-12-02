@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:curitalk/app/theme/tokens/tokens.dart';
 
 import 'package:curitalk/features/auth/auth.dart';
 import 'package:curitalk/features/conversation/conversation.dart';
@@ -24,6 +25,16 @@ void main() {
     expect(repository.reads, 1);
     expect(find.byType(ConversationScreen), findsNothing);
     expect(find.text('Loading messages...'), findsOneWidget);
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+      AppPalette.blockLimeSoft,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is Image && widget.semanticLabel == 'Toma Talk',
+      ),
+      findsOneWidget,
+    );
 
     result.complete(lockedAccess);
     await tester.pumpAndSettle();

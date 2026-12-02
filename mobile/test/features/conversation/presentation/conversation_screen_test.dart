@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:curitalk/app/theme/tokens/tokens.dart';
 import 'package:curitalk/core/notifications/badge_sync_controller.dart';
 import 'package:curitalk/core/notifications/ios_badge_bridge.dart';
 import 'package:curitalk/core/storage/token_storage.dart';
@@ -11,6 +12,45 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 void main() {
+  testWidgets('pending reply uses only loading and recovers automatically', (
+    tester,
+  ) async {
+    final controller = _PendingReplyController('conversation-id');
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          conversationControllerProvider(
+            'conversation-id',
+          ).overrideWith(() => controller),
+        ],
+        child: const MaterialApp(
+          home: ConversationScreen(conversationId: 'conversation-id'),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('답변 상태를 확인하고 있어요.'), findsNothing);
+    expect(find.text('상태 확인'), findsNothing);
+    expect(find.byType(TypingIndicator), findsOneWidget);
+    final before = controller.recoveryChecks;
+    await tester.pump(const Duration(seconds: 3));
+    expect(controller.recoveryChecks, greaterThan(before));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    final pausedChecks = controller.recoveryChecks;
+    await tester.pump(const Duration(seconds: 3));
+    expect(controller.recoveryChecks, pausedChecks);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpWidget(const SizedBox());
+    final disposedChecks = controller.recoveryChecks;
+    await tester.pump(const Duration(seconds: 3));
+    expect(controller.recoveryChecks, disposedChecks);
+  });
+
   testWidgets(
     'only foreground published replies are read and a delayed read does not block sending',
     (tester) async {
@@ -101,6 +141,10 @@ void main() {
         await tester.pump(const Duration(milliseconds: 24));
       }
       expect(find.text('Streaming welcome'), findsOneWidget);
+      expect(
+        tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+        AppPalette.blockLimeSoft,
+      );
       expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
 
       container
@@ -407,6 +451,12 @@ void main() {
         300,
         scrollable: find.byType(Scrollable).first,
       );
+      // 헤더 뒤로 스크롤되는 목록이므로 버튼을 가려지지 않는 중앙에 놓아요.
+      await Scrollable.ensureVisible(
+        tester.element(find.byTooltip('Show grammar feedback')),
+        alignment: 0.5,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Show grammar feedback'));
       await tester.pumpAndSettle();
       expect(position.pixels, greaterThan(0));
@@ -1056,5 +1106,19 @@ class _ReadingRepository extends _FakeConversationRepository
   Future<int> markRepliesRead(String id, List<String> ids) {
     readIds.addAll(ids);
     return readResult.future;
+  }
+}
+
+class _PendingReplyController extends ConversationController {
+  _PendingReplyController(super.conversationId);
+  int recoveryChecks = 0;
+
+  @override
+  Future<ConversationState> build() async =>
+      const ConversationState(messages: [], pendingTurnId: 'pending-turn');
+
+  @override
+  Future<void> recoverUncertainTurn() async {
+    recoveryChecks++;
   }
 }

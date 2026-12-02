@@ -92,13 +92,22 @@ class _NicknameDialogState extends ConsumerState<NicknameDialog> {
   @override
   Widget build(BuildContext context) {
     final copy = AppCopy.of(context);
+    final targetLanguage =
+        ref
+            .watch(authControllerProvider)
+            .value
+            ?.user
+            ?.language
+            .targetLanguage
+            .code ??
+        'en';
     return PopScope(
       canPop: !widget.requiredSetup && !_isSaving,
       child: AlertDialog(
         title: Text(
           widget.requiredSetup
               ? copy.nicknameSetupTitle
-              : copy.nicknameEditTitle,
+              : copy.nicknameEditTitle(targetLanguage),
         ),
         content: TextField(
           key: const ValueKey('nickname-input'),

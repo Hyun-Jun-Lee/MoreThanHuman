@@ -30,14 +30,14 @@ void main() {
   });
 
   test('formats a compact language pair label from language codes', () {
-    expect(LearningLanguageContext.defaultContext.shortPairLabel(), 'KR -> EN');
+    expect(LearningLanguageContext.defaultContext.shortPairLabel(), 'KR → EN');
     expect(
       const LearningLanguageContext(
         nativeLanguage: LearningLanguageCode.zh,
         targetLanguage: LearningLanguageCode.ko,
         feedbackLanguage: LearningLanguageCode.zh,
       ).shortPairLabel(),
-      'ZH -> KR',
+      'ZH → KR',
     );
   });
 

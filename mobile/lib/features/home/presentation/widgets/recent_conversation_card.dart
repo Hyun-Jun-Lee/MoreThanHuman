@@ -63,65 +63,99 @@ class _RecentConversationCardState extends State<RecentConversationCard> {
   @override
   Widget build(BuildContext context) {
     final copy = AppCopy.of(context);
-    if (widget.onDelete == null) return _card(context, copy);
+    if (widget.onDelete == null) return _withReplyBadge(_card(context, copy));
 
-    return LayoutBuilder(
-      builder: (context, constraints) => Semantics(
-        customSemanticsActions: {
-          CustomSemanticsAction(label: copy.deleteLabel): _delete,
-        },
-        child: ClipRRect(
-          borderRadius: const BorderRadius.all(Radius.circular(AppRadius.lg)),
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: ColoredBox(
-                  color: Theme.of(context).colorScheme.errorContainer,
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: SizedBox(
-                      width: _deleteWidth,
-                      child: ExcludeSemantics(
-                        excluding: _dragOffset != -_deleteWidth,
-                        child: Center(
-                          child: TextButton(
-                            onPressed: _dragOffset == -_deleteWidth
-                                ? _delete
-                                : null,
-                            child: Text(copy.deleteLabel),
+    return _withReplyBadge(
+      LayoutBuilder(
+        builder: (context, constraints) => Semantics(
+          customSemanticsActions: {
+            CustomSemanticsAction(label: copy.deleteLabel): _delete,
+          },
+          child: ClipRRect(
+            borderRadius: const BorderRadius.all(Radius.circular(AppRadius.lg)),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: ColoredBox(
+                    color: Theme.of(context).colorScheme.errorContainer,
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: SizedBox(
+                        width: _deleteWidth,
+                        child: ExcludeSemantics(
+                          excluding: _dragOffset != -_deleteWidth,
+                          child: Center(
+                            child: TextButton(
+                              onPressed: _dragOffset == -_deleteWidth
+                                  ? _delete
+                                  : null,
+                              child: Text(copy.deleteLabel),
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              GestureDetector(
-                onLongPress: () => setState(() => _dragOffset = -_deleteWidth),
-                onHorizontalDragStart: (_) => setState(() => _dragging = true),
-                onHorizontalDragUpdate: _onDragUpdate,
-                onHorizontalDragEnd: _onDragEnd,
-                onHorizontalDragCancel: () {
-                  setState(() {
-                    _dragging = false;
-                    _dragOffset = 0;
-                  });
-                },
-                child: AnimatedSlide(
-                  offset: Offset(_dragOffset / constraints.maxWidth, 0),
-                  duration: _dragging
-                      ? Duration.zero
-                      : const Duration(milliseconds: 180),
-                  curve: Curves.easeOut,
-                  child: _card(context, copy),
+                GestureDetector(
+                  onLongPress: () =>
+                      setState(() => _dragOffset = -_deleteWidth),
+                  onHorizontalDragStart: (_) =>
+                      setState(() => _dragging = true),
+                  onHorizontalDragUpdate: _onDragUpdate,
+                  onHorizontalDragEnd: _onDragEnd,
+                  onHorizontalDragCancel: () {
+                    setState(() {
+                      _dragging = false;
+                      _dragOffset = 0;
+                    });
+                  },
+                  child: AnimatedSlide(
+                    offset: Offset(_dragOffset / constraints.maxWidth, 0),
+                    duration: _dragging
+                        ? Duration.zero
+                        : const Duration(milliseconds: 180),
+                    curve: Curves.easeOut,
+                    child: _card(context, copy),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+
+  // 둥근 모서리의 테두리에 점의 중심을 맞추고 카드 클리핑 밖에서 그려요.
+  Widget _withReplyBadge(Widget child) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      child,
+      if (widget.hasUnreadReply && !widget.locked)
+        AnimatedPositioned(
+          duration: _dragging
+              ? Duration.zero
+              : const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+          top: 2,
+          right: 2 - _dragOffset,
+          child: IgnorePointer(
+            child: ExcludeSemantics(
+              child: Container(
+                key: const ValueKey('unread-reply-badge'),
+                width: 10,
+                height: 10,
+                decoration: const BoxDecoration(
+                  color: AppPalette.semanticError,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
 
   Widget _card(BuildContext context, AppCopy copy) {
     return ClipRRect(
@@ -205,35 +239,6 @@ class _RecentConversationCardState extends State<RecentConversationCard> {
               ),
             ),
           ),
-          if (widget.hasUnreadReply)
-            Positioned(
-              top: 4,
-              right: 4,
-              child: IgnorePointer(
-                child: ExcludeSemantics(
-                  child: Container(
-                    key: const ValueKey('unread-reply-badge'),
-                    constraints: const BoxConstraints(
-                      minWidth: 24,
-                      minHeight: 24,
-                    ),
-                    alignment: Alignment.center,
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    decoration: const BoxDecoration(
-                      color: AppPalette.semanticError,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Text(
-                      '1',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
           if (widget.locked)
             Positioned.fill(
               child: IgnorePointer(

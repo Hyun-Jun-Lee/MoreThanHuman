@@ -1263,6 +1263,7 @@ def get_unread_replies(
     current_user: AuthenticatedUser = Depends(get_current_user),
     service: ConversationService = Depends(get_conversation_service),
 ):
+    """미답장 AI 답변 수를 반환해요. 기존 unread 경로·필드명은 유지해요."""
     return SuccessResponse(data=service.get_unread_replies(current_user.id))
 
 

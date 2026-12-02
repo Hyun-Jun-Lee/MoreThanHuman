@@ -1,3 +1,5 @@
+import 'package:curitalk/app/theme/tokens/tokens.dart';
+import 'package:curitalk/features/conversation/presentation/widgets/conversation_app_bar.dart';
 import 'package:curitalk/app/router/app_router.dart';
 import 'package:curitalk/core/copy/copy.dart';
 import 'package:curitalk/core/widgets/widgets.dart';
@@ -91,12 +93,10 @@ class _ConversationEntryGateState extends ConsumerState<ConversationEntryGate> {
   }
 
   Widget _statusScreen(AppCopy copy, Widget body) => AppScaffold(
-    appBar: AppBar(
-      title: Text(copy.conversationTitle),
-      leading: BackButton(
-        onPressed: () =>
-            context.canPop() ? context.pop() : context.go(AppRoute.home),
-      ),
+    backgroundColor: AppPalette.blockLimeSoft,
+    appBar: ConversationAppBar(
+      onBack: () =>
+          context.canPop() ? context.pop() : context.go(AppRoute.home),
     ),
     body: body,
   );

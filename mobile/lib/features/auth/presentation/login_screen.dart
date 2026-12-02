@@ -8,7 +8,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -19,7 +18,8 @@ class LoginScreen extends ConsumerStatefulWidget {
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   LoginFailureReason? _failureReason;
-  bool _isSigningIn = false;
+  _LoginMethod? _activeLogin;
+  bool get _isSigningIn => _activeLogin != null;
   bool _checkingDeletionStatus = false;
   bool _isDeletingGuest = false;
   String? _deletionStatus;
@@ -54,7 +54,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (_isSigningIn) return;
     setState(() {
       _failureReason = null;
-      _isSigningIn = true;
+      _activeLogin = _LoginMethod.google;
     });
     try {
       if (ref.read(authControllerProvider).hasError) {
@@ -85,7 +85,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       debugPrintStack(stackTrace: stackTrace);
       _showFailure(LoginFailureReason.unknown);
     } finally {
-      if (mounted) setState(() => _isSigningIn = false);
+      if (mounted) setState(() => _activeLogin = null);
     }
   }
 
@@ -93,7 +93,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (_isSigningIn) return;
     setState(() {
       _failureReason = null;
-      _isSigningIn = true;
+      _activeLogin = _LoginMethod.apple;
     });
     try {
       if (ref.read(authControllerProvider).hasError) {
@@ -119,11 +119,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       debugPrintStack(stackTrace: stackTrace);
       _showFailure(LoginFailureReason.unknown);
     } finally {
-      if (mounted) setState(() => _isSigningIn = false);
+      if (mounted) setState(() => _activeLogin = null);
     }
   }
 
   Future<void> _continueAsGuest() async {
+    if (_isSigningIn) return;
     final session = ref.read(authControllerProvider).value;
     if (session?.isGuest == true) {
       if (context.canPop()) {
@@ -133,8 +134,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       }
       return;
     }
-    await ref.read(authControllerProvider.notifier).continueAsGuest();
-    _finishSignIn();
+    setState(() {
+      _failureReason = null;
+      _activeLogin = _LoginMethod.guest;
+    });
+    try {
+      await ref.read(authControllerProvider.notifier).continueAsGuest();
+      _finishSignIn();
+    } on Object {
+      _showFailure(LoginFailureReason.request);
+    } finally {
+      if (mounted) setState(() => _activeLogin = null);
+    }
   }
 
   Future<void> _deleteGuestData() async {
@@ -263,19 +274,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 key: const ValueKey<String>('google-login-button'),
                 label: auth.hasError ? copy.tryAgainLabel : copy.googleLabel,
                 leading: const _GoogleMark(),
-                isLoading: auth.isLoading || _isSigningIn,
+                isLoading: _activeLogin == _LoginMethod.google,
                 onPressed: auth.isLoading || _isSigningIn ? null : _signIn,
               ),
               if (!kIsWeb &&
                   defaultTargetPlatform == TargetPlatform.iOS) ...<Widget>[
                 const SizedBox(height: AppSpacing.md),
-                SignInWithAppleButton(
+                AppPrimaryButton(
                   key: const ValueKey<String>('apple-login-button'),
-                  text: copy.appleLabel,
-                  height: AppSize.touchTarget,
-                  borderRadius: const BorderRadius.all(
-                    Radius.circular(AppRadius.pill),
-                  ),
+                  label: copy.appleLabel,
+                  isLoading: _activeLogin == _LoginMethod.apple,
+                  leading: const Icon(Icons.apple, size: AppSize.icon),
                   onPressed: auth.isLoading || _isSigningIn
                       ? null
                       : _signInWithApple,
@@ -285,6 +294,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               AppPrimaryButton(
                 key: const ValueKey<String>('guest-login-button'),
                 label: copy.continueGuestLabel,
+                isLoading: _activeLogin == _LoginMethod.guest,
                 leading: const Icon(
                   Icons.person_outline_rounded,
                   size: AppSize.icon,
@@ -323,6 +333,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 }
+
+enum _LoginMethod { google, apple, guest }
 
 enum LoginFailureReason { identity, appleIdentity, request, unknown }
 

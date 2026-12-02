@@ -52,10 +52,10 @@ class AppCopy {
 
   String get accentChoiceTitle => isKorean ? '억양을 골라 보세요' : 'Choose an accent';
 
-  String get badgeTitle => isKorean ? '미확인 알림' : 'Unread notifications';
+  String get badgeTitle => isKorean ? '답장 알림' : 'Reply reminders';
   String get badgeExplanation => isKorean
-      ? '확인하지 않은 답변이 있으면 앱 아이콘에 알림을 표시해요'
-      : 'Show a notification on the app icon when you have unread replies.';
+      ? '아직 답장하지 않은 AI 답변이 있으면 앱 아이콘에 알림을 표시해요'
+      : 'Show a badge on the app icon when an AI reply is waiting for your response.';
   String get badgeEnable => isKorean ? '배지 사용' : 'Use badge';
   String get badgeSkip => isKorean ? '사용하지 않기' : 'Not now / turn off';
   String get badgeSettings => isKorean ? '설정 열기' : 'Open settings';
@@ -292,7 +292,8 @@ class AppCopy {
   String get profileLabel => isKorean ? '내 정보' : 'Profile';
   String get nicknameSetupTitle =>
       isKorean ? '닉네임을 정해주세요' : 'Choose a nickname';
-  String get nicknameEditTitle => isKorean ? '닉네임 변경' : 'Change nickname';
+  String nicknameEditTitle(String targetLanguage) =>
+      targetLanguage == 'ko' ? 'Change Korean Name' : '영어 이름 설정';
   String get nicknameHint => isKorean ? '닉네임' : 'Nickname';
   String get nicknameSaveLabel => isKorean ? '저장' : 'Save';
   String get nicknameEditLabel => isKorean ? '닉네임 수정' : 'Edit nickname';
@@ -349,8 +350,7 @@ class AppCopy {
     'homonym' => isKorean ? '같은 소리, 다른 뜻' : 'Same sound, different meanings',
     'register_contrast' => isKorean ? '상황에 맞는 말투' : 'The right tone',
     'collocation' => isKorean ? '함께 쓰면 자연스러운 말' : 'Words that go together',
-    'idiomatic_expression' =>
-      isKorean ? '표현 속 숨은 뜻' : 'Beyond literal meaning',
+    'idiomatic_expression' => isKorean ? '표현 속 숨은 뜻' : 'Beyond literal meaning',
     _ => languageSnackLabel,
   };
   String get previousLanguageSnackTooltip =>
@@ -442,7 +442,8 @@ class AppCopy {
   String get cancelLabel => isKorean ? '취소' : 'CANCEL';
   String get aiConsentTitle =>
       isKorean ? 'AI 대화를 위한 동의' : 'Consent for AI conversations';
-  String get unreadReplyLabel => isKorean ? '미확인 AI 답변 있음' : 'Unread AI reply';
+  String get unreadReplyLabel =>
+      isKorean ? '아직 답장하지 않은 AI 답변 있음' : 'AI reply awaiting your response';
   String get aiConsentRequiredLabel =>
       isKorean ? '[필수] AI 데이터 처리 동의' : '[Required] AI data processing';
   String get aiConsentRequiredWarning => isKorean
@@ -762,7 +763,7 @@ class AppLoginCopy {
 
   static const AppLoginCopy korean = AppLoginCopy(
     title: '내가 고른 주제로\n대화해요.',
-    description: '나에게 중요한 이야기를 나누며 회화를 연습해요. 관심사가 대화를 이끌어요.',
+    description: '나에게 중요한 이야기를 나누며 회화를 연습해요.\n관심사가 대화를 이끌어요.',
     googleLabel: 'Google로 계속하기',
     appleLabel: 'Apple로 계속하기',
     tryAgainLabel: '다시 시도',
