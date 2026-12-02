@@ -611,7 +611,7 @@ NDJSON 각 줄에는 `event`, 0부터 증가하는 `seq`, `turn_id`, `attempt_id
 
 홈은 발행된 주제가 있으면 최근 대화 로딩 상태와 저장된 대화 수에 관계없이 추천 주제를 보여줘요. 이전 주의 발행 주제도 보관되지 않았다면 시작할 수 있어요. 탭 시 검색·사실 확인·Topic Prep은 실행하지 않아요. 준비 방향이 있는 주제는 저장된 9개 질문 중 하나를 무작위로 첫 AI 메시지에 사용해요. 같은 시작 요청 ID의 재시도는 같은 메시지를 반환하고, 준비 방향이 없는 기존 주제는 저장된 `first_question`을 사용해요.
 
-### 대화창 슬롯과 소비성 대화권 v3 (2026-11-25)
+### 대화창 슬롯과 소비성 대화권 v3.1 (2026-12-03)
 
 회원은 기본 대화창 슬롯 1개와 계정당 한 번 발급되는 체험 대화권 10회를 받아요. 게스트의 활성 대화 1개·누적 5회는 별도 원장이며 회원 전환 시 사용량을 합산하지 않아요. 관리자는 무제한이에요. 회원 제한 rollout은 `CONVERSATION_ACCESS_ENABLED=false`가 기본이며 게스트 제한은 항상 적용해요.
 
@@ -621,11 +621,13 @@ NDJSON 각 줄에는 `event`, 0부터 증가하는 `seq`, `turn_id`, `attempt_id
 
 | Product ID | 유형 | 지급 |
 |---|---|---|
-| `com.morethanhuman.curitalk.slots.plus.1` | CONSUMABLE | 대화창 슬롯 +1개 |
-| `com.morethanhuman.curitalk.slots.plus.3` | CONSUMABLE | 대화창 슬롯 +3개 |
+| `com.morethanhuman.curitalk.slots.plus.1` | CONSUMABLE | 대화창 슬롯 +1개 + 대화권 10회 |
+| `com.morethanhuman.curitalk.slots.plus.3` | CONSUMABLE | 대화창 슬롯 +3개 + 대화권 10회 |
 | `com.morethanhuman.curitalk.turns.5` | CONSUMABLE | 대화권 5회 충전 |
 | `com.morethanhuman.curitalk.turns.10` | CONSUMABLE | 대화권 10회 충전 |
 | `com.morethanhuman.curitalk.turns.20` | CONSUMABLE | 대화권 20회 충전 |
+
+슬롯 구매 동봉 v3.1 (2026-12-03): 슬롯 +1개·+3개 상품 모두 새 구매 지급 한 건당 대화권 10회를 같은 트랜잭션에서 함께 지급해요. 거래 재검증은 중복 지급하지 않으며 이미 지급된 과거 거래에는 소급 지급하지 않아요. 동봉 대화권은 해당 Apple 거래의 lot으로 기록하며 `paid_turns`에 포함해요.
 
 - `GET /api/billing/entitlement/`: `plan=member|guest|admin`, `status`, `slot_limit`, `additional_slots`, `remaining_turns`, `trial_turns`, `paid_turns`, `unlimited`, `is_admin`, `source`, `turn_scope=account`, `limit_action`를 반환해요. 회원의 기존 호환 필드 `turn_limit`, `expires_at`은 null이에요. 게스트는 `turn_limit=5`예요.
 - `GET /api/conversations/access/`: `enabled, can_create, used_slots, slot_limit, remaining_slots, locked_count, plan, turn_scope, remaining_turns, trial_turns, paid_turns, limit_action`을 반환해요. 회원의 `locked_count`는 0이에요.
@@ -634,7 +636,7 @@ NDJSON 각 줄에는 `event`, 0부터 증가하는 `seq`, `turn_id`, `attempt_id
 - `POST /api/billing/apple/verify/`: 회원 Bearer와 `{signed_transaction: JWS}`. 앱·환경·상품·소비성 유형·수량·계정 토큰을 검증하고 거래 ID별 한 번만 지급해요. 응답은 권한과 `delivery_status`, `terminal=true`예요. 삭제·환불 tombstone은 잔액 없는 terminal 응답을 반환할 수 있어요.
 - `POST /api/billing/apple/terminalize/`: Bearer 없이 JWS를 제출해요. 삭제된 account token과 일치할 때만 `{delivery_status: deleted, terminal: true}`를 반환해요. 활성 계정에는 지급·종료하지 않아요.
 - 다른 계정은 409 `PURCHASE_ACCOUNT_CONFLICT`, 잘못된 거래는 400 `INVALID_APPLE_PURCHASE`예요. 앱은 재시도 가능한 오류에서는 StoreKit 거래를 완료하지 않아요. 서버의 terminal 결과를 보존한 뒤에만 완료해요.
-- `POST /api/billing/apple/notifications/`: `{signedPayload}`의 서명과 UUID를 검증해요. REFUND는 해당 거래의 슬롯 또는 lot 미사용분만 회수해요. 먼저 도착한 환불은 `refund-before-delivery`로 보존해요. CONSUMPTION_REQUEST는 감사 기록만 저장하며 소비 정보는 전송하지 않아요.
+- `POST /api/billing/apple/notifications/`: `{signedPayload}`의 서명과 UUID를 검증해요. REFUND는 해당 거래의 슬롯과 연결된 lot 미사용분을 함께 회수해요. 먼저 도착한 환불은 `refund-before-delivery`로 보존해요. CONSUMPTION_REQUEST는 감사 기록만 저장하며 소비 정보는 전송하지 않아요.
 
 소비성 구매 복원 API·UI는 제공하지 않아요. 같은 tomatalk 계정의 재설치·기기 변경은 서버 잔액을 조회해요. 계정 삭제·재가입·다른 계정에는 과거 구매를 복원하거나 이전하지 않아요. 삭제 후 원문 구매·계정 ID 대신 버전형 HMAC tombstone을 보존해 재지급을 차단해요.
 
@@ -957,6 +959,8 @@ module LLM {
 ```
 
 ## 문서 변경 기록
+
+- 2026-12-03: 슬롯 구매 건당 대화권 10회를 함께 지급하고 환불 시 동봉 대화권 미사용분도 회수해요.
 
 - 2026-12-02: 배지 조회·목록·읽음 응답의 개수를 읽음과 무관한 미답장 AI 메시지 기준으로 변경했어요.
 

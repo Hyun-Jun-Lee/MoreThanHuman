@@ -95,8 +95,8 @@ void main() {
       expect(find.byIcon(Icons.circle_outlined), findsNothing);
       expect(find.text('구매 복원'), findsNothing);
       expect(
-        tester.getTopLeft(find.text('대화창 슬롯 +3개')).dy,
-        greaterThan(tester.getTopLeft(find.text('대화창 슬롯 +1개')).dy),
+        tester.getTopLeft(find.text('대화창 슬롯 +3개 (대화권 10회 포함)')).dy,
+        greaterThan(tester.getTopLeft(find.text('대화창 슬롯 +1개 (대화권 10회 포함)')).dy),
       );
       expect(
         find.descendant(
@@ -115,8 +115,8 @@ void main() {
             .onPressed,
         isNotNull,
       );
-      await tester.scrollUntilVisible(find.text('대화창 슬롯 +1개'), 250);
-      await tester.tap(find.text('대화창 슬롯 +1개'));
+      await tester.scrollUntilVisible(find.text('대화창 슬롯 +1개 (대화권 10회 포함)'), 250);
+      await tester.tap(find.text('대화창 슬롯 +1개 (대화권 10회 포함)'));
       await tester.pump();
       expect(controller.purchases, isEmpty);
       expect(
@@ -179,6 +179,11 @@ void main() {
         isNotNull,
       );
       await tester.scrollUntilVisible(find.text('대화권 20회 충전'), 200);
+      await Scrollable.ensureVisible(
+        tester.element(find.text('대화권 20회 충전')),
+        alignment: 0.5,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.text('대화권 20회 충전'));
       await tester.pump();
       expect(
@@ -199,7 +204,7 @@ void main() {
 
   testWidgets('admins cannot purchase', (tester) async {
     await showStore(tester, _TestBillingController(), admin: true);
-    await tester.scrollUntilVisible(find.text('대화창 슬롯 +1개'), 250);
+    await tester.scrollUntilVisible(find.text('대화창 슬롯 +1개 (대화권 10회 포함)'), 250);
     expect(
       tester
           .widget<FilledButton>(find.byKey(const ValueKey('store-purchase')))

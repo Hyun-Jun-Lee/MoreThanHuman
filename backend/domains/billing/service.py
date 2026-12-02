@@ -83,8 +83,9 @@ class BillingService:
                     status='revoked' if tx.revocationDate is not None else 'granted')
                 self.db.add(record)
                 self.db.flush()
-                if kind == 'turns' and record.status == 'granted':
-                    CreditLedger(self.db).grant_turns(profile, quantity, source='apple', source_key=tx.transactionId)
+                if record.status == 'granted':
+                    turns = 10 if kind == 'slots' else quantity
+                    CreditLedger(self.db).grant_turns(profile, turns, source='apple', source_key=tx.transactionId)
             elif tx.revocationDate is not None:
                 self._refund(profile, record)
             result = {**entitlement_for_user(self.db, user_id), 'delivery_status': record.status, 'terminal': True}

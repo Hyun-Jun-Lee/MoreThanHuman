@@ -44,30 +44,78 @@ def test_repeat_and_duplicate_delivery(setup, sku, expected):
     result = service.verify_purchase(user.id, 'jws')
     resource, amount = expected
     assert result['slot_limit'] == (1 + 2 * amount if resource == 'slots' else 1)
-    assert result['remaining_turns'] == (10 + 2 * amount if resource == 'turns' else 10)
+    assert result['remaining_turns'] == (10 + 2 * amount if resource == 'turns' else 30)
+    assert result['paid_turns'] == (2 * amount if resource == 'turns' else 20)
+    assert db.query(CreditLotModel).filter_by(source='apple').count() == 2
     assert db.query(PurchaseDeliveryModel).count() == 2
 
 
-def test_refund_before_delivery_and_duplicate_notification(setup):
+@pytest.mark.parametrize('sku', list(PRODUCTS))
+def test_refund_before_delivery_and_duplicate_notification(setup, sku):
     db, user, tx, notice, service = setup
+    tx.productId = sku
     service.process_notification('notice')
     service.process_notification('notice')
     assert service.verify_purchase(user.id, 'jws')['remaining_turns'] == 10
+    assert service.entitlement(user.id)['slot_limit'] == 1
+    assert db.query(CreditLotModel).filter_by(source='apple').count() == 0
     assert db.query(PurchaseDeliveryModel).one().status == 'refund-before-delivery'
     assert db.query(PurchaseNotificationModel).count() == 1
 
 
-def test_refund_revokes_only_remaining_credit(setup):
+@pytest.mark.parametrize('sku', list(PRODUCTS))
+@pytest.mark.parametrize('via_notification', [True, False])
+def test_refund_revokes_only_remaining_credit(setup, sku, via_notification):
     db, user, tx, _, service = setup
+    tx.productId = sku
     service.verify_purchase(user.id, 'jws')
     ledger = CreditLedger(db)
     ledger.ensure_trial(user).revoked_at = __import__('datetime').datetime.utcnow()
     ledger.reserve(user, 'first')
     ledger.commit(user.id, 'first')
     db.commit()
-    service.process_notification('notice')
+    if via_notification:
+        service.process_notification('notice')
+    else:
+        tx.revocationDate = 1
+        service.verify_purchase(user.id, 'jws')
     assert service.entitlement(user.id)['remaining_turns'] == 0
+    assert service.entitlement(user.id)['slot_limit'] == 1
+    assert db.query(CreditLotModel).filter_by(source='apple').one().revoked_at is not None
     assert db.query(PurchaseDeliveryModel).one().status == 'revoked'
+    assert service.verify_purchase(user.id, 'jws')['remaining_turns'] == 0
+
+
+@pytest.mark.parametrize('amount', [1, 3])
+def test_revoked_slot_purchase_never_grants_bundle(setup, amount):
+    db, user, tx, _, service = setup
+    tx.productId = f'com.morethanhuman.curitalk.slots.plus.{amount}'
+    tx.revocationDate = 1
+    result = service.verify_purchase(user.id, 'jws')
+    assert result['slot_limit'] == 1
+    assert result['remaining_turns'] == 10
+    assert result['paid_turns'] == 0
+    assert db.query(CreditLotModel).filter_by(source='apple').count() == 0
+
+
+def test_slot_bundle_rolls_back_when_credit_grant_fails(setup, monkeypatch):
+    db, user, tx, _, service = setup
+    tx.productId = 'com.morethanhuman.curitalk.slots.plus.1'
+    original = CreditLedger.grant_turns
+
+    def fail_after_grant(ledger, *args, **kwargs):
+        original(ledger, *args, **kwargs)
+        raise RuntimeError('grant failed')
+
+    with monkeypatch.context() as patch:
+        patch.setattr(CreditLedger, 'grant_turns', fail_after_grant)
+        with pytest.raises(RuntimeError, match='grant failed'):
+            service.verify_purchase(user.id, 'jws')
+    assert db.query(PurchaseDeliveryModel).count() == 0
+    assert db.query(CreditLotModel).count() == 0
+    result = service.verify_purchase(user.id, 'jws')
+    assert result['slot_limit'] == 2
+    assert result['remaining_turns'] == 20
 
 
 def test_account_conflict_keeps_original_owner(setup):
