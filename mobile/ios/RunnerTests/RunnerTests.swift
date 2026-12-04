@@ -5,6 +5,41 @@ import XCTest
 
 class RunnerTests: XCTestCase {
 
+  func testConversationWidgetScopeRejectsLateAccountWrites() throws {
+    defer { ConversationWidgetStore.activate(nil) }
+    ConversationWidgetStore.activate("widget-test-a|ko|en")
+    let raw = """
+      {"scope":"widget-test-a|ko|en","locale":"ko","loaded":true,"updatedAt":"2026-12-04",
+       "conversations":[{"id":"550e8400-e29b-41d4-a716-446655440000","title":"대화"}],
+       "topic":null,"topicsLoaded":false}
+      """
+    XCTAssertTrue(ConversationWidgetStore.saveRaw(raw))
+    XCTAssertEqual(ConversationWidgetStore.read()?.conversations.count, 1)
+    ConversationWidgetStore.activate("widget-test-b|ko|en")
+    XCTAssertNil(ConversationWidgetStore.read())
+    XCTAssertFalse(ConversationWidgetStore.saveRaw(raw))
+    ConversationWidgetStore.activate(nil)
+    XCTAssertNil(ConversationWidgetStore.scope)
+  }
+
+  func testConversationWidgetPreservesTopicOnlyWhenRefreshFails() throws {
+    defer { ConversationWidgetStore.activate(nil) }
+    ConversationWidgetStore.activate("widget-topic-test|ko|en")
+    let raw = """
+      {"scope":"widget-topic-test|ko|en","locale":"en","loaded":true,"updatedAt":"2026-12-04",
+       "conversations":[],"topic":{"id":"550e8400-e29b-41d4-a716-446655440000","text":"Weekend plans"},"topicsLoaded":true}
+      """
+    XCTAssertTrue(ConversationWidgetStore.saveRaw(raw))
+    var snapshot = try JSONDecoder().decode(ConversationWidgetSnapshot.self, from: Data(raw.utf8))
+    snapshot.topic = nil
+    let cleared = String(data: try JSONEncoder().encode(snapshot), encoding: .utf8)!
+    XCTAssertTrue(ConversationWidgetStore.saveRaw(cleared.replacingOccurrences(of: "\"topicsLoaded\":true", with: "\"topicsLoaded\":false")))
+    XCTAssertEqual(ConversationWidgetStore.read()?.topic?.text, "Weekend plans")
+    XCTAssertTrue(ConversationWidgetStore.saveRaw(cleared))
+    XCTAssertNil(ConversationWidgetStore.read()?.topic)
+  }
+
+
   func testWidgetRedrawCyclesCategoriesAndHonorsReplayPermission() throws {
     let items = ["one", "two"].map {
       SnackWidgetExpression(expression: $0, label: "label", meaning: "meaning",

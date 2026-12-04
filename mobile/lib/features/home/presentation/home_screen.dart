@@ -1,4 +1,4 @@
-import 'package:curitalk/features/conversation/presentation/widgets/accent_selector.dart';
+import 'package:curitalk/features/home/presentation/suggested_topic_flow.dart';
 import 'package:curitalk/core/notifications/badge_sync_controller.dart';
 import 'package:curitalk/app/theme/tokens/tokens.dart';
 import 'package:curitalk/core/copy/copy.dart';
@@ -38,6 +38,7 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool _checkingAccess = false;
+  bool _suggestedFlowOpen = false;
 
   @override
   Widget build(BuildContext context) {
@@ -157,37 +158,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<bool> _canStartConversation() async {
     if (_checkingAccess) return false;
     setState(() => _checkingAccess = true);
-    bool isLocked;
-    bool guestLimit = false;
-    String purpose = 'buy_slots';
     try {
-      if (!await ensureAIConsent(context, ref)) return false;
-      final access = await ref.refresh(conversationAccessProvider.future);
-      if (!mounted) return false;
-      isLocked = access.isLocked;
-      guestLimit = access.limitAction == 'login';
-      purpose = access.limitAction;
-    } on Object {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppCopy.of(context).homeConversationAccessLoadFailed),
-          ),
-        );
-      }
-      return false;
+      return await canStartConversation(
+        context,
+        ref,
+        onChecked: () {
+          if (mounted) setState(() => _checkingAccess = false);
+        },
+      );
     } finally {
       if (mounted) setState(() => _checkingAccess = false);
     }
-    if (isLocked) {
-      await showConversationAccessDialog(
-        context,
-        guestLimit: guestLimit,
-        purpose: purpose,
-      );
-      return false;
-    }
-    return true;
   }
 
   Future<void> _showStartSheet() async {
@@ -201,81 +182,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _startSuggestedTopic(WeeklyTopic topic) async {
-    if (ref.read(startConversationControllerProvider).isStarting ||
-        _checkingAccess) {
-      return;
-    }
-    if (!await _canStartConversation() || !mounted) return;
-    final copy = AppCopy.of(context);
-    var ttsAccent = 'us';
-    final showAccent =
-        ref
-            .read(authControllerProvider)
-            .value
-            ?.user
-            ?.language
-            .targetLanguage
-            .code ==
-        'en';
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          alignment: const Alignment(0, -0.45),
-          title: Text(copy.confirmSuggestedConversationTitle),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(topic.text),
-              if (showAccent)
-                AccentSelector(
-                  value: ttsAccent,
-                  onChanged: (value) => setDialogState(() => ttsAccent = value),
-                ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: Text(copy.cancelLabel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: Text(copy.startConversationLabel),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    if (ref.read(startConversationControllerProvider).isStarting) return;
-    final conversationId = await ref
-        .read(startConversationControllerProvider.notifier)
-        .startSuggestedFreeChat(topic.id, ttsAccent: ttsAccent);
-    if (!mounted) return;
-    if (conversationId != null) {
-      widget.onConversationSelected?.call(conversationId);
-      return;
-    }
-    final failure = ref.read(startConversationControllerProvider).failureReason;
-    if (failure == StartConversationFailureReason.slotsFull ||
-        failure == StartConversationFailureReason.creditsFull) {
-      final access = ref.read(conversationAccessProvider).value;
-      await showConversationAccessDialog(
+    if (_suggestedFlowOpen || _checkingAccess) return;
+    _suggestedFlowOpen = true;
+    try {
+      if (!await _canStartConversation() || !mounted) return;
+      final id = await startSuggestedTopicFlow(
         context,
-        guestLimit: access?.limitAction == 'login',
-        purpose: failure == StartConversationFailureReason.creditsFull
-            ? 'buy_turns'
-            : 'buy_slots',
+        ref,
+        topic,
+        accessChecked: true,
       );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppCopy.of(context).failureMessage('freeChatRequestFailed'),
-          ),
-        ),
-      );
+      if (mounted && id != null) widget.onConversationSelected?.call(id);
+    } finally {
+      _suggestedFlowOpen = false;
     }
   }
 

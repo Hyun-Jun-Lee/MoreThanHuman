@@ -117,10 +117,15 @@ enum StartConversationFailureReason {
 }
 
 class StartConversationState {
-  const StartConversationState({this.isStarting = false, this.failureReason});
+  const StartConversationState({
+    this.isStarting = false,
+    this.failureReason,
+    this.topicUnavailable = false,
+  });
 
   final bool isStarting;
   final StartConversationFailureReason? failureReason;
+  final bool topicUnavailable;
 
   StartConversationState copyWith({
     bool? isStarting,
@@ -261,6 +266,7 @@ class StartConversationController extends Notifier<StartConversationState> {
       return response.conversationId;
     } on Object catch (error) {
       state = StartConversationState(
+        topicUnavailable: error is ApiException && error.statusCode == 404,
         failureReason: _isSlotLimit(error)
             ? (error is ApiException &&
                       (error.code == 'CREDITS_EXHAUSTED' ||
@@ -317,7 +323,7 @@ class StartConversationController extends Notifier<StartConversationState> {
         }
       },
       onError: (Object error, StackTrace stack) =>
-          _handleSuggestedError(started),
+          _handleSuggestedError(started, error: error),
       onDone: () {
         if (!_suggestedTerminalSeen && !token.isCancelled) {
           _handleSuggestedError(started);
@@ -463,13 +469,20 @@ class StartConversationController extends Notifier<StartConversationState> {
     }
   }
 
-  void _handleSuggestedError(Completer<String?> started) {
+  void _handleSuggestedError(Completer<String?> started, {Object? error}) {
     _rememberUncertainStart();
     _suggestedAudioQueue.clear();
     unawaited(_stopSuggestedAudio());
     if (!started.isCompleted) {
-      state = const StartConversationState(
-        failureReason: StartConversationFailureReason.freeChatRequestFailed,
+      state = StartConversationState(
+        topicUnavailable: error is ApiException && error.statusCode == 404,
+        failureReason: _isSlotLimit(error)
+            ? (error is ApiException &&
+                      (error.code == 'CREDITS_EXHAUSTED' ||
+                          error.code == 'CONVERSATION_TURNS_FULL')
+                  ? StartConversationFailureReason.creditsFull
+                  : StartConversationFailureReason.slotsFull)
+            : StartConversationFailureReason.freeChatRequestFailed,
       );
       started.complete(null);
     } else {
@@ -1349,7 +1362,7 @@ class StartConversationController extends Notifier<StartConversationState> {
     ref.invalidate(conversationAccessProvider);
   }
 
-  bool _isSlotLimit(Object error) {
+  bool _isSlotLimit(Object? error) {
     if (error is ApiException &&
         ((error.code == 'CREDITS_EXHAUSTED' ||
                 error.code == 'CONVERSATION_TURNS_FULL') ||

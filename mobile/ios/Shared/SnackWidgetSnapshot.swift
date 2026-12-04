@@ -245,6 +245,7 @@ enum SnackWidgetStore {
   }
 
   static func clear() {
+    ConversationWidgetStore.activate(nil)
     defaults?.removeObject(forKey: key)
     WidgetCenter.shared.reloadTimelines(ofKind: kind)
   }
@@ -330,5 +331,52 @@ func snackDisplayLabel(_ label: String, korean: Bool) -> String {
   case "polite": return "정중한 표현"
   case "casual": return "편한 표현"
   default: return label
+  }
+}
+
+struct ConversationWidgetSnapshot: Codable {
+  struct Conversation: Codable { let id: String; let title: String }
+  struct Topic: Codable { let id: String; let text: String }
+  let scope: String
+  let locale: String
+  let loaded: Bool
+  let updatedAt: String
+  let conversations: [Conversation]
+  var topic: Topic?
+  let topicsLoaded: Bool
+}
+
+enum ConversationWidgetStore {
+  static let key = "conversation.widget.snapshot.v1"
+  static let scopeKey = "conversation.widget.scope.v1"
+  private static var defaults: UserDefaults? { UserDefaults(suiteName: SnackWidgetStore.group) }
+  static var scope: String? { defaults?.string(forKey: scopeKey) }
+
+  static func activate(_ nextScope: String?) {
+    guard nextScope != scope || nextScope == nil else { return }
+    defaults?.removeObject(forKey: key)
+    if let nextScope { defaults?.set(nextScope, forKey: scopeKey) }
+    else { defaults?.removeObject(forKey: scopeKey) }
+    WidgetCenter.shared.reloadTimelines(ofKind: SnackWidgetStore.kind)
+  }
+
+  static func read() -> ConversationWidgetSnapshot? {
+    guard let data = defaults?.data(forKey: key),
+          let value = try? JSONDecoder().decode(ConversationWidgetSnapshot.self, from: data),
+          value.scope == scope else { return nil }
+    return value
+  }
+
+  static func saveRaw(_ raw: String) -> Bool {
+    guard let data = raw.data(using: .utf8),
+          var value = try? JSONDecoder().decode(ConversationWidgetSnapshot.self, from: data),
+          value.scope == scope, value.conversations.count <= 3,
+          value.conversations.allSatisfy({ UUID(uuidString: $0.id) != nil }),
+          value.topic == nil || UUID(uuidString: value.topic!.id) != nil else { return false }
+    if !value.topicsLoaded && value.conversations.isEmpty { value.topic = read()?.topic }
+    guard let encoded = try? JSONEncoder().encode(value) else { return false }
+    defaults?.set(encoded, forKey: key)
+    WidgetCenter.shared.reloadTimelines(ofKind: SnackWidgetStore.kind)
+    return true
   }
 }

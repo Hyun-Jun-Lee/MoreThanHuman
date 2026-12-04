@@ -1,3 +1,4 @@
+import 'package:curitalk/core/widgets_sync/conversation_widget_sync.dart';
 import 'package:curitalk/app/router/app_router.dart';
 import 'package:curitalk/app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
@@ -37,6 +38,7 @@ class _CuritalkAppState extends ConsumerState<CuritalkApp>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       ref.read(badgeSyncControllerProvider).refresh();
+      ref.read(conversationWidgetSyncProvider).refresh();
       if (defaultTargetPlatform == TargetPlatform.iOS) {
         ref.read(billingControllerProvider.notifier).retryPendingPurchases();
       }
@@ -49,6 +51,7 @@ class _CuritalkAppState extends ConsumerState<CuritalkApp>
   @override
   Widget build(BuildContext context) {
     ref.watch(badgeSyncControllerProvider);
+    ref.watch(conversationWidgetSyncProvider);
     if (defaultTargetPlatform == TargetPlatform.iOS) {
       ref.watch(billingControllerProvider);
     }

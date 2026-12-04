@@ -58,6 +58,24 @@ import UserNotifications
       default: result(FlutterMethodNotImplemented)
       }
     }
+    let conversationChannel = FlutterMethodChannel(
+      name: "com.morethanhuman.curitalk/conversation_widget",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    )
+    conversationChannel.setMethodCallHandler { call, result in
+      switch call.method {
+      case "activate":
+        ConversationWidgetStore.activate(call.arguments as? String)
+        result(nil)
+      case "write":
+        guard let raw = call.arguments as? String, ConversationWidgetStore.saveRaw(raw) else {
+          result(FlutterError(code: "INVALID_SNAPSHOT", message: "Invalid conversation snapshot", details: nil))
+          return
+        }
+        result(nil)
+      default: result(FlutterMethodNotImplemented)
+      }
+    }
     let channel = FlutterMethodChannel(
       name: "com.morethanhuman.curitalk/snack_widget",
       binaryMessenger: engineBridge.applicationRegistrar.messenger()

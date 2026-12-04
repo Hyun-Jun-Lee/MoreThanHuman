@@ -1,3 +1,4 @@
+import 'package:curitalk/core/widgets_sync/widget_launch_screen.dart';
 import 'dart:async';
 import 'package:curitalk/app/navigation/main_shell.dart';
 import 'package:curitalk/features/profile/presentation/profile_screen.dart';
@@ -38,6 +39,7 @@ abstract final class AppRoute {
 
 final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
   final _RouterRefreshNotifier refreshNotifier = _RouterRefreshNotifier(ref);
+  String? pendingWidgetLocation;
   final GoRouter router = GoRouter(
     initialLocation: AppRoute.splash,
     refreshListenable: refreshNotifier,
@@ -47,6 +49,12 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
         onboardingControllerProvider,
       );
       final String location = state.matchedLocation;
+      if (state.uri.path == '/widget') {
+        pendingWidgetLocation = Uri(
+          path: '/widget',
+          queryParameters: state.uri.queryParameters,
+        ).toString();
+      }
 
       // 안내 선택 저장 중 인증이 바뀌어도 온보딩과 재시도 화면을 유지해요.
       if (location == AppRoute.onboarding && onboarding.value == false) {
@@ -81,6 +89,12 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
         return location == AppRoute.login ? null : AppRoute.login;
       }
 
+      if (pendingWidgetLocation != null) {
+        final destination = pendingWidgetLocation!;
+        pendingWidgetLocation = null;
+        if (state.uri.path != '/widget') return destination;
+      }
+
       final bool isGuest = auth.value?.isGuest == true;
       if (isGuest &&
           (location == AppRoute.profile || location == AppRoute.paywall)) {
@@ -92,6 +106,13 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
       return isBootstrapRoute ? AppRoute.home : null;
     },
     routes: <RouteBase>[
+      GoRoute(
+        path: '/widget',
+        builder: (_, state) => WidgetLaunchScreen(
+          key: ValueKey(state.uri.toString()),
+          uri: state.uri,
+        ),
+      ),
       GoRoute(
         path: AppRoute.splash,
         builder: (context, state) => const SplashScreen(),

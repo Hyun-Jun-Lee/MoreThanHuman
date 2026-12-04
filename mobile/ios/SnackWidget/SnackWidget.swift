@@ -80,6 +80,8 @@ struct ShowSnackPageIntent: AppIntent {
 struct SnackWidgetEntry: TimelineEntry {
   let date: Date
   let snapshot: SnackWidgetSnapshot?
+  var conversations: ConversationWidgetSnapshot? = nil
+  var conversationScope: String? = nil
 }
 
 struct SnackWidgetProvider: TimelineProvider {
@@ -88,11 +90,11 @@ struct SnackWidgetProvider: TimelineProvider {
   }
 
   func getSnapshot(in context: Context, completion: @escaping (SnackWidgetEntry) -> Void) {
-    completion(SnackWidgetEntry(date: .now, snapshot: SnackWidgetStore.current()))
+    completion(SnackWidgetEntry(date: .now, snapshot: SnackWidgetStore.current(), conversations: ConversationWidgetStore.read(), conversationScope: ConversationWidgetStore.scope))
   }
 
   func getTimeline(in context: Context, completion: @escaping (Timeline<SnackWidgetEntry>) -> Void) {
-    let entry = SnackWidgetEntry(date: .now, snapshot: SnackWidgetStore.current())
+    let entry = SnackWidgetEntry(date: .now, snapshot: SnackWidgetStore.current(), conversations: ConversationWidgetStore.read(), conversationScope: ConversationWidgetStore.scope)
     completion(Timeline(entries: [entry], policy: .after(SnackWidgetStore.nextMidnight())))
   }
 }
@@ -117,7 +119,9 @@ struct SnackWidgetView: View {
 
   var body: some View {
     Group {
-      if let snapshot = entry.snapshot,
+      if family == .systemMedium {
+        ConversationWidgetView(snapshot: entry.conversations, scope: entry.conversationScope)
+      } else if let snapshot = entry.snapshot,
          snapshot.showingContent == true,
          let snack = snapshot.currentSnack,
          !snapshot.pairedPages.isEmpty {
@@ -128,7 +132,7 @@ struct SnackWidgetView: View {
           .transition(.identity)
       }
     }
-    .containerBackground(widgetBackground, for: .widget)
+    .containerBackground(family == .systemMedium ? tomatoBackground : widgetBackground, for: .widget)
   }
 
   private var tomatoCard: some View {
@@ -284,8 +288,83 @@ struct SnackTomatoWidget: Widget {
     StaticConfiguration(kind: kind, provider: SnackWidgetProvider()) { entry in
       SnackWidgetView(entry: entry)
     }
-    .configurationDisplayName("오늘의 토마토")
-    .description("토마토를 한입씩 먹으며 오늘의 언어 스낵을 배워요.")
+    .configurationDisplayName("tomatalk")
+    .description("중간 크기로 대화를 이어가고, 큰 크기로 언어 스낵을 배워요.")
     .supportedFamilies([.systemMedium, .systemLarge])
+  }
+}
+
+
+struct ConversationWidgetView: View {
+  let snapshot: ConversationWidgetSnapshot?
+  let scope: String?
+  private var ko: Bool { snapshot?.locale != "en" }
+
+  private func url(_ action: String, id: String? = nil, text: String? = nil) -> URL {
+    var components = URLComponents()
+    components.scheme = "tomatalk"
+    components.host = ""
+    components.path = "/widget"
+    components.queryItems = [URLQueryItem(name: "action", value: action)]
+    if let scope { components.queryItems?.append(URLQueryItem(name: "scope", value: scope)) }
+    if let id { components.queryItems?.append(URLQueryItem(name: "id", value: id)) }
+    if let text { components.queryItems?.append(URLQueryItem(name: "text", value: text)) }
+    return components.url!
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      HStack {
+        Text(ko ? "나의 대화" : "My conversations").font(.system(size: 15, weight: .bold))
+        Spacer()
+        if snapshot?.conversations.isEmpty == false {
+          Link(destination: url("history")) {
+            Text(ko ? "전체 보기" : "View all").font(.system(size: 11))
+          }
+        }
+      }
+      if let snapshot, snapshot.loaded {
+        if !snapshot.conversations.isEmpty {
+          ForEach(snapshot.conversations, id: \.id) { conversation in
+            Link(destination: url("conversation", id: conversation.id)) {
+              HStack(spacing: 8) {
+                Image(systemName: "bubble.left").font(.system(size: 13))
+                Text(conversation.title).font(.system(size: 14, weight: .medium)).lineLimit(1)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 10))
+              }
+              .frame(maxWidth: .infinity, minHeight: 26, alignment: .leading)
+              .contentShape(Rectangle())
+            }
+          }
+        } else {
+          Text(snapshot.topic?.text ?? (ko ? "어떤 이야기부터 나눠볼까요?" : "What would you like to talk about?"))
+            .font(.system(size: 16, weight: .medium)).lineLimit(2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+          Spacer(minLength: 0)
+          Link(destination: snapshot.topic.map { url("topic", id: $0.id, text: $0.text) } ?? url("new")) {
+            Text(snapshot.topic == nil
+                 ? (ko ? "＋ 대화 시작하기" : "+ Start a conversation")
+                 : (ko ? "이 주제로 대화 시작하기 →" : "Start with this topic →"))
+              .font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+          }
+        }
+      } else {
+        Spacer(minLength: 0)
+        Text(scope == nil
+             ? (ko ? "로그인하고 대화를 이어가세요" : "Sign in to continue your conversations")
+             : (ko ? "앱을 열어 대화 목록을 불러오세요" : "Open the app to load your conversations"))
+          .font(.system(size: 14)).lineLimit(2)
+        Link(destination: url(scope == nil ? "login" : "home")) {
+          Text(scope == nil ? (ko ? "로그인 →" : "Sign in →") : (ko ? "앱 열기 →" : "Open app →"))
+            .font(.system(size: 13, weight: .semibold))
+        }
+        Spacer(minLength: 0)
+      }
+    }
+    .foregroundStyle(Color.primary)
+    .padding(14)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .privacySensitive()
   }
 }

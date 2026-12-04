@@ -1,3 +1,4 @@
+import 'package:curitalk/core/network/api_exception.dart';
 import 'package:curitalk/app/theme/tokens/tokens.dart';
 import 'package:curitalk/features/conversation/presentation/widgets/conversation_app_bar.dart';
 import 'package:curitalk/app/router/app_router.dart';
@@ -60,6 +61,28 @@ class _ConversationEntryGateState extends ConsumerState<ConversationEntryGate> {
           return _statusScreen(
             copy,
             AppAsyncStateView.loading(message: copy.loadingMessages),
+          );
+        }
+        if (snapshot.error case ApiException(statusCode: 404)) {
+          final ko = Localizations.localeOf(context).languageCode == 'ko';
+          return _statusScreen(
+            copy,
+            Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    ko
+                        ? '사용할 수 없는 대화예요.'
+                        : 'This conversation is no longer available.',
+                  ),
+                  TextButton(
+                    onPressed: () => context.go(AppRoute.home),
+                    child: Text(ko ? '대화 목록으로' : 'Back to conversations'),
+                  ),
+                ],
+              ),
+            ),
           );
         }
         if (snapshot.hasError) {

@@ -1,3 +1,4 @@
+import 'package:curitalk/core/network/api_exception.dart';
 import 'dart:async';
 import 'package:curitalk/app/theme/tokens/tokens.dart';
 
@@ -8,6 +9,29 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('deleted conversation has a distinct unavailable state', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        _FakeAccessRepository(
+          () async => throw const ApiException(
+            kind: ApiErrorKind.client,
+            message: 'Not found',
+            statusCode: 404,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text('This conversation is no longer available.'),
+      findsOneWidget,
+    );
+    expect(find.text('Back to conversations'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
+  });
+
   const lockedAccess = ConversationTurnAccess(
     enabled: true,
     userTurns: 0,

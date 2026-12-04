@@ -33,7 +33,10 @@
 				<string>com.googleusercontent.apps.942909811619-vgddso0fgjgie6n6hev2l5t0taudv9ns</string>
 			</array>
 		</dict>
-		<dict/>
+		<dict>
+            <key>CFBundleURLSchemes</key>
+            <array><string>tomatalk</string></array>
+        </dict>
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
