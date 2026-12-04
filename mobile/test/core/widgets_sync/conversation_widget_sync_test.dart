@@ -54,18 +54,15 @@ void main() {
     container.dispose();
   });
 
-  test(
-    'only requests first three conversations, without recommendations',
-    () async {
-      sync.accountChanged(member);
-      await flush();
-      expect(adapter.paths, ['conversations/']);
-      expect(bridge.scopes, ['user-a|ko|en']);
-      expect(bridge.snapshots.single['conversations'], [
-        {'id': id, 'title': 'My topic'},
-      ]);
-    },
-  );
+  test('shares conversations without fetching recommendations', () async {
+    sync.accountChanged(member);
+    await flush();
+    expect(adapter.paths, ['conversations/']);
+    expect(bridge.scopes, ['user-a|ko|en']);
+    expect(bridge.snapshots.single['conversations'], [
+      {'id': id, 'title': 'My topic'},
+    ]);
+  });
   test('confirmed empty list includes a recommended topic', () async {
     adapter.empty = true;
     sync.accountChanged(member);
@@ -76,7 +73,29 @@ void main() {
       'text': 'Weekend plans',
     });
     expect(bridge.snapshots.single['topicsLoaded'], true);
+    expect(bridge.snapshots.single['topics'], hasLength(2));
   });
+  test('shares every fetched page for native pagination', () async {
+    adapter.multiplePages = true;
+    sync.accountChanged(member);
+    await flush();
+    expect(adapter.paths, ['conversations/', 'conversations/']);
+    expect(bridge.snapshots.single['conversations'], hasLength(2));
+  });
+
+  test(
+    'partial list failure does not replace the last complete snapshot',
+    () async {
+      sync.accountChanged(member);
+      await flush();
+      adapter.multiplePages = true;
+      adapter.failSecondPage = true;
+      sync.refresh();
+      await flush();
+      expect(bridge.snapshots, hasLength(1));
+    },
+  );
+
   test('failed list fetch never writes an empty list', () async {
     sync.accountChanged(member);
     await flush();
@@ -167,6 +186,7 @@ class _Bridge extends ConversationWidgetBridge {
 
 class _Adapter implements HttpClientAdapter {
   bool empty = false, fail = false, failTopics = false;
+  bool multiplePages = false, failSecondPage = false;
   Completer<void>? pending;
   final paths = <String>[];
   @override
@@ -178,8 +198,17 @@ class _Adapter implements HttpClientAdapter {
     paths.add(options.path);
     if (pending != null) await pending!.future;
     final topics = options.path == 'conversation-topics/weekly/';
-    if (!topics) expect(options.queryParameters, {'limit': 3, 'offset': 0});
-    if (fail || topics && failTopics) return ResponseBody.fromString('{}', 500);
+    if (!topics) {
+      expect(options.queryParameters, {
+        'limit': 100,
+        'offset': options.queryParameters['offset'],
+      });
+    }
+    if (fail ||
+        topics && failTopics ||
+        failSecondPage && options.queryParameters['offset'] == 1) {
+      return ResponseBody.fromString('{}', 500);
+    }
     return ResponseBody.fromString(
       jsonEncode({
         'success': true,
@@ -187,14 +216,24 @@ class _Adapter implements HttpClientAdapter {
             ? {
                 'topics': [
                   {'id': id, 'text': 'Weekend plans'},
+                  {
+                    'id': '${id.substring(0, id.length - 1)}1',
+                    'text': 'Favorite food',
+                  },
                 ],
               }
             : {
+                'pagination': {
+                  'has_more':
+                      multiplePages && options.queryParameters['offset'] == 0,
+                },
                 'results': empty
                     ? []
                     : [
                         {
-                          'id': id,
+                          'id': options.queryParameters['offset'] == 0
+                              ? id
+                              : '${id.substring(0, id.length - 1)}1',
                           'title': 'My topic',
                           'conversation_type': 'FREE_CHAT',
                           'message_count': 1,

@@ -1,11 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:curitalk/core/network/network.dart';
+import 'package:curitalk/features/home/data/api_home_repository.dart';
 import 'package:curitalk/features/auth/auth.dart';
 import 'package:curitalk/features/home/application/recent_conversations_controller.dart';
 import 'package:curitalk/features/home/data/api_weekly_topic_repository.dart';
-import 'package:curitalk/features/home/domain/conversation_summary.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,7 +30,7 @@ final conversationWidgetBridgeProvider = Provider(
   (ref) => const ConversationWidgetBridge(),
 );
 
-/// 위젯은 최근 3개만 조회해요. 계정 변경·중첩 요청의 지연 응답은 저장하지 않아요.
+/// 위젯에서 전체 대화를 3개씩 넘길 수 있도록 목록을 공유해요. 계정 변경·중첩 요청의 지연 응답은 저장하지 않아요.
 class ConversationWidgetSync {
   ConversationWidgetSync(this.ref);
   final Ref ref;
@@ -73,29 +72,17 @@ class ConversationWidgetSync {
 
   Future<void> _refresh(int generation, String scope) async {
     try {
-      final response = await ref
-          .read(apiClientProvider)
-          .get<List<ConversationSummary>>(
-            'conversations/',
-            diagnosticSource: 'conversation_widget',
-            queryParameters: {'limit': 3, 'offset': 0},
-            decodeData: (value) {
-              if (value is! Map<String, dynamic> || value['results'] is! List) {
-                throw const FormatException('Invalid widget conversations');
-              }
-              return (value['results'] as List)
-                  .map(ConversationSummary.fromJson)
-                  .toList();
-            },
-          );
+      final conversations = await ref
+          .read(homeRepositoryProvider)
+          .listRecentConversations();
       if (!_current(generation, scope)) return;
-      Map<String, String>? topic;
+      List<Map<String, String>>? topics;
       var topicsLoaded = false;
-      if (response.data.isEmpty) {
+      if (conversations.isEmpty) {
         try {
-          final topics = await ref.read(weeklyTopicRepositoryProvider).list();
+          final result = await ref.read(weeklyTopicRepositoryProvider).list();
           topicsLoaded = true;
-          if (topics.topics.isNotEmpty) topic = topics.topics.first.toJson();
+          topics = result.topics.map((topic) => topic.toJson()).toList();
         } on Object {
           /* 추천 조회 실패에는 같은 범위의 저장된 추천을 유지해요. */
         }
@@ -107,11 +94,11 @@ class ConversationWidgetSync {
         'locale': user?.appLocale ?? 'ko',
         'loaded': true,
         'updatedAt': DateTime.now().toUtc().toIso8601String(),
-        'conversations': response.data
-            .take(3)
+        'conversations': conversations
             .map((c) => {'id': c.id, 'title': c.title})
             .toList(),
-        'topic': topic,
+        'topic': topics?.firstOrNull,
+        'topics': topics,
         'topicsLoaded': topicsLoaded,
       };
       _enqueue(() async {

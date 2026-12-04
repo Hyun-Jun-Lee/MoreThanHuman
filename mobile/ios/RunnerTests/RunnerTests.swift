@@ -5,6 +5,49 @@ import XCTest
 
 class RunnerTests: XCTestCase {
 
+  func testConversationWidgetPaginationAndStaleButtons() throws {
+    defer { ConversationWidgetStore.activate(nil) }
+    let scope = "pagination-test|ko|en"
+    ConversationWidgetStore.activate(scope)
+    func raw(_ count: Int, topics: Bool = false, revision: String = "v1") throws -> String {
+      let items = (0..<count).map { index in
+        ["id": String(format: "550e8400-e29b-41d4-a716-%012d", index),
+         topics ? "text" : "title": "Item \(index)"]
+      }
+      let payload: [String: Any] = ["scope": scope, "locale": "ko", "loaded": true,
+        "updatedAt": revision, "conversations": topics ? [] : items,
+        "topics": topics ? items : [], "topicsLoaded": true]
+      return String(data: try JSONSerialization.data(withJSONObject: payload), encoding: .utf8)!
+    }
+    for count in [0, 1, 2, 3, 4, 7] {
+      XCTAssertTrue(ConversationWidgetStore.saveRaw(try raw(count)))
+      let value = try XCTUnwrap(ConversationWidgetStore.read())
+      XCTAssertEqual(value.pageCount, max(1, (count + 2) / 3))
+      XCTAssertEqual(value.visibleConversations.count, min(count, 3))
+    }
+    XCTAssertTrue(ConversationWidgetStore.movePage(scope: scope, revision: "v1", fromPage: 0, direction: 1))
+    XCTAssertEqual(ConversationWidgetStore.read()?.visibleConversations.first?.title, "Item 3")
+    XCTAssertFalse(ConversationWidgetStore.movePage(scope: scope, revision: "v1", fromPage: 0, direction: 1))
+    XCTAssertTrue(ConversationWidgetStore.movePage(scope: scope, revision: "v1", fromPage: 1, direction: 1))
+    XCTAssertEqual(ConversationWidgetStore.read()?.visibleConversations.count, 1)
+    XCTAssertFalse(ConversationWidgetStore.movePage(scope: scope, revision: "v1", fromPage: 2, direction: 1))
+    XCTAssertTrue(ConversationWidgetStore.saveRaw(try raw(7, revision: "v2")))
+    XCTAssertEqual(ConversationWidgetStore.read()?.currentPage, 2)
+    XCTAssertFalse(ConversationWidgetStore.movePage(scope: scope, revision: "v1", fromPage: 2, direction: -1))
+    XCTAssertFalse(ConversationWidgetStore.movePage(scope: "other", revision: "v2", fromPage: 2, direction: -1))
+    XCTAssertTrue(ConversationWidgetStore.movePage(scope: scope, revision: "v2", fromPage: 2, direction: -1))
+    XCTAssertTrue(ConversationWidgetStore.saveRaw(try raw(2)))
+    XCTAssertEqual(ConversationWidgetStore.read()?.currentPage, 0)
+    XCTAssertFalse(ConversationWidgetStore.movePage(scope: scope, revision: "v1", fromPage: 0, direction: -1))
+    XCTAssertTrue(ConversationWidgetStore.saveRaw(try raw(3, topics: true)))
+    XCTAssertEqual(ConversationWidgetStore.read()?.currentTopic?.text, "Item 0")
+    XCTAssertTrue(ConversationWidgetStore.movePage(scope: scope, revision: "v1", fromPage: 0, direction: 1))
+    XCTAssertEqual(ConversationWidgetStore.read()?.currentTopic?.text, "Item 1")
+    XCTAssertTrue(ConversationWidgetStore.saveRaw(try raw(3, topics: true, revision: "v3")))
+    XCTAssertEqual(ConversationWidgetStore.read()?.currentPage, 1)
+  }
+
+
   func testConversationWidgetScopeRejectsLateAccountWrites() throws {
     defer { ConversationWidgetStore.activate(nil) }
     ConversationWidgetStore.activate("widget-test-a|ko|en")

@@ -295,6 +295,27 @@ struct SnackTomatoWidget: Widget {
 }
 
 
+struct ShowConversationWidgetPageIntent: AppIntent {
+  static var title: LocalizedStringResource = "대화·추천 페이지 이동"
+  static var openAppWhenRun = false
+  @Parameter(title: "계정 범위") var scope: String
+  @Parameter(title: "목록 버전") var revision: String
+  @Parameter(title: "현재 페이지") var fromPage: Int
+  @Parameter(title: "방향") var direction: Int
+
+  init() {}
+  init(snapshot: ConversationWidgetSnapshot, direction: Int) {
+    self.scope = snapshot.scope
+    self.revision = snapshot.updatedAt
+    self.fromPage = snapshot.currentPage
+    self.direction = direction
+  }
+  func perform() async throws -> some IntentResult {
+    ConversationWidgetStore.movePage(scope: scope, revision: revision, fromPage: fromPage, direction: direction)
+    return .result()
+  }
+}
+
 struct ConversationWidgetView: View {
   let snapshot: ConversationWidgetSnapshot?
   let scope: String?
@@ -313,7 +334,7 @@ struct ConversationWidgetView: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
+    VStack(alignment: .leading, spacing: 4) {
       HStack {
         Text(ko ? "나의 대화" : "My conversations").font(.system(size: 15, weight: .bold))
         Spacer()
@@ -325,7 +346,7 @@ struct ConversationWidgetView: View {
       }
       if let snapshot, snapshot.loaded {
         if !snapshot.conversations.isEmpty {
-          ForEach(snapshot.conversations, id: \.id) { conversation in
+          ForEach(snapshot.visibleConversations, id: \.id) { conversation in
             Link(destination: url("conversation", id: conversation.id)) {
               HStack(spacing: 8) {
                 Image(systemName: "bubble.left").font(.system(size: 13))
@@ -333,21 +354,25 @@ struct ConversationWidgetView: View {
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.system(size: 10))
               }
-              .frame(maxWidth: .infinity, minHeight: 26, alignment: .leading)
+              .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
               .contentShape(Rectangle())
             }
           }
         } else {
-          Text(snapshot.topic?.text ?? (ko ? "어떤 이야기부터 나눠볼까요?" : "What would you like to talk about?"))
+          Text(snapshot.currentTopic?.text ?? (ko ? "어떤 이야기부터 나눠볼까요?" : "What would you like to talk about?"))
             .font(.system(size: 16, weight: .medium)).lineLimit(2)
             .frame(maxWidth: .infinity, alignment: .leading)
           Spacer(minLength: 0)
-          Link(destination: snapshot.topic.map { url("topic", id: $0.id, text: $0.text) } ?? url("new")) {
-            Text(snapshot.topic == nil
+          Link(destination: snapshot.currentTopic.map { url("topic", id: $0.id, text: $0.text) } ?? url("new")) {
+            Text(snapshot.currentTopic == nil
                  ? (ko ? "＋ 대화 시작하기" : "+ Start a conversation")
                  : (ko ? "이 주제로 대화 시작하기 →" : "Start with this topic →"))
               .font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
           }
+        }
+        if snapshot.conversations.count >= 3 || snapshot.availableTopics.count > 1 && snapshot.conversations.isEmpty {
+          Spacer(minLength: 0)
+          pageControls(snapshot)
         }
       } else {
         Spacer(minLength: 0)
@@ -363,8 +388,29 @@ struct ConversationWidgetView: View {
       }
     }
     .foregroundStyle(Color.primary)
-    .padding(14)
+    .padding(.vertical, 2)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .privacySensitive()
+  }
+
+  private func pageControls(_ snapshot: ConversationWidgetSnapshot) -> some View {
+    HStack {
+      Button(intent: ShowConversationWidgetPageIntent(snapshot: snapshot, direction: -1)) {
+        Label(ko ? "이전" : "Previous", systemImage: "chevron.left")
+      }
+      .disabled(snapshot.currentPage == 0)
+      Spacer()
+      Text("\(snapshot.currentPage + 1) / \(snapshot.pageCount)")
+        .monospacedDigit()
+        .accessibilityLabel(ko ? "\(snapshot.pageCount)페이지 중 \(snapshot.currentPage + 1)페이지" : "Page \(snapshot.currentPage + 1) of \(snapshot.pageCount)")
+      Spacer()
+      Button(intent: ShowConversationWidgetPageIntent(snapshot: snapshot, direction: 1)) {
+        HStack(spacing: 4) { Text(ko ? "다음" : "Next"); Image(systemName: "chevron.right") }
+      }
+      .disabled(snapshot.currentPage + 1 >= snapshot.pageCount)
+    }
+    .buttonStyle(.plain)
+    .font(.system(size: 11, weight: .medium))
+    .frame(minHeight: 20)
   }
 }

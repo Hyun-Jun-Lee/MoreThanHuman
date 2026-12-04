@@ -344,6 +344,15 @@ struct ConversationWidgetSnapshot: Codable {
   let conversations: [Conversation]
   var topic: Topic?
   let topicsLoaded: Bool
+  var topics: [Topic]? = nil
+  var page: Int? = nil
+
+  var availableTopics: [Topic] { topics ?? topic.map { [$0] } ?? [] }
+  var pageCount: Int { max(1, conversations.isEmpty ? availableTopics.count : (conversations.count + 2) / 3) }
+  var currentPage: Int { min(max(page ?? 0, 0), pageCount - 1) }
+  var visibleConversations: [Conversation] { Array(conversations.dropFirst(currentPage * 3).prefix(3)) }
+  var currentTopic: Topic? { availableTopics.indices.contains(currentPage) ? availableTopics[currentPage] : nil }
+  var itemIDs: [String] { conversations.isEmpty ? availableTopics.map(\.id) : conversations.map(\.id) }
 }
 
 enum ConversationWidgetStore {
@@ -370,10 +379,31 @@ enum ConversationWidgetStore {
   static func saveRaw(_ raw: String) -> Bool {
     guard let data = raw.data(using: .utf8),
           var value = try? JSONDecoder().decode(ConversationWidgetSnapshot.self, from: data),
-          value.scope == scope, value.conversations.count <= 3,
+          value.scope == scope,
           value.conversations.allSatisfy({ UUID(uuidString: $0.id) != nil }),
-          value.topic == nil || UUID(uuidString: value.topic!.id) != nil else { return false }
-    if !value.topicsLoaded && value.conversations.isEmpty { value.topic = read()?.topic }
+          value.availableTopics.allSatisfy({ UUID(uuidString: $0.id) != nil }) else { return false }
+    let previous = read()
+    if !value.topicsLoaded && value.conversations.isEmpty {
+      value.topic = previous?.topic
+      value.topics = previous?.topics
+    }
+    // 목록·순서가 그대로이면 읽던 페이지를 유지하고, 바뀌면 첫 페이지로 돌아가요.
+    value.page = previous?.itemIDs == value.itemIDs && previous?.conversations.isEmpty == value.conversations.isEmpty
+      ? previous?.currentPage : 0
+    return persist(value)
+  }
+
+  @discardableResult
+  static func movePage(scope expectedScope: String, revision: String, fromPage: Int, direction: Int) -> Bool {
+    guard var value = read(), value.scope == expectedScope, value.updatedAt == revision,
+          value.currentPage == fromPage, direction == -1 || direction == 1 else { return false }
+    let target = fromPage + direction
+    guard target >= 0 && target < value.pageCount else { return false }
+    value.page = target
+    return persist(value)
+  }
+
+  private static func persist(_ value: ConversationWidgetSnapshot) -> Bool {
     guard let encoded = try? JSONEncoder().encode(value) else { return false }
     defaults?.set(encoded, forKey: key)
     WidgetCenter.shared.reloadTimelines(ofKind: SnackWidgetStore.kind)
