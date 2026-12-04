@@ -335,27 +335,37 @@ struct ConversationWidgetView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
-      HStack {
-        Text(ko ? "나의 대화" : "My conversations").font(.system(size: 15, weight: .bold))
-        Spacer()
-        if snapshot?.conversations.isEmpty == false {
-          Link(destination: url("history")) {
-            Text(ko ? "전체 보기" : "View all").font(.system(size: 11))
-          }
-        }
-      }
       if let snapshot, snapshot.loaded {
         if !snapshot.conversations.isEmpty {
           ForEach(snapshot.visibleConversations, id: \.id) { conversation in
             Link(destination: url("conversation", id: conversation.id)) {
               HStack(spacing: 8) {
-                Image(systemName: "bubble.left").font(.system(size: 13))
-                Text(conversation.title).font(.system(size: 14, weight: .medium)).lineLimit(1)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.system(size: 10))
+                Image("TomatoWhole")
+                  .resizable()
+                  .scaledToFit()
+                  .frame(width: 20, height: 20)
+                  .accessibilityHidden(true)
+                HStack(spacing: 4) {
+                  Text(conversation.title)
+                    .font(.system(size: 14, weight: .medium))
+                    .lineLimit(1)
+                  Image(systemName: "chevron.right")
+                    .font(.system(size: 10))
+                    .fixedSize()
+                    .accessibilityHidden(true)
+                }
+                Spacer(minLength: 8)
+                Circle()
+                  .fill(Color(red: 186.0 / 255, green: 26.0 / 255, blue: 26.0 / 255))
+                  .frame(width: 10, height: 10)
+                  .opacity(conversation.showsReplyBadge ? 1 : 0)
+                  .accessibilityHidden(true)
               }
               .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
               .contentShape(Rectangle())
+              .accessibilityElement(children: .ignore)
+              .accessibilityLabel(conversation.title + (conversation.showsReplyBadge
+                ? (ko ? ", 미답변" : ", Unanswered reply") : ""))
             }
           }
         } else {

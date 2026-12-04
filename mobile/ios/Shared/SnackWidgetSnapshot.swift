@@ -335,7 +335,12 @@ func snackDisplayLabel(_ label: String, korean: Bool) -> String {
 }
 
 struct ConversationWidgetSnapshot: Codable {
-  struct Conversation: Codable { let id: String; let title: String }
+  struct Conversation: Codable {
+    let id: String
+    let title: String
+    var hasUnreadReply: Bool? = nil
+    var showsReplyBadge: Bool { hasUnreadReply == true }
+  }
   struct Topic: Codable { let id: String; let text: String }
   let scope: String
   let locale: String

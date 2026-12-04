@@ -5,6 +5,17 @@ import XCTest
 
 class RunnerTests: XCTestCase {
 
+  func testConversationWidgetReplyBadgeDecodingIsBackwardCompatible() throws {
+    for flag in [nil, false, true] as [Bool?] {
+      var payload: [String: Any] = ["id": "550e8400-e29b-41d4-a716-446655440000", "title": "Topic"]
+      if let flag { payload["hasUnreadReply"] = flag }
+      let data = try JSONSerialization.data(withJSONObject: payload)
+      let conversation = try JSONDecoder().decode(ConversationWidgetSnapshot.Conversation.self, from: data)
+      XCTAssertEqual(conversation.showsReplyBadge, flag == true)
+    }
+  }
+
+
   func testConversationWidgetPaginationAndStaleButtons() throws {
     defer { ConversationWidgetStore.activate(nil) }
     let scope = "pagination-test|ko|en"
