@@ -60,30 +60,9 @@ void main() {
     expect(adapter.paths, ['conversations/']);
     expect(bridge.scopes, ['user-a|ko|en']);
     expect(bridge.snapshots.single['conversations'], [
-      {'id': id, 'title': 'My topic', 'hasUnreadReply': false},
+      {'id': id, 'title': 'My topic'},
     ]);
   });
-  test(
-    'shares reply badge changes and hides badges for locked conversations',
-    () async {
-      adapter.hasUnreadReply = true;
-      sync.accountChanged(member);
-      await flush();
-      Map lastRow() =>
-          (bridge.snapshots.last['conversations'] as List).single as Map;
-      expect(lastRow()['hasUnreadReply'], true);
-      adapter.hasUnreadReply = false;
-      sync.refresh();
-      await flush();
-      expect(lastRow()['hasUnreadReply'], false);
-      adapter.hasUnreadReply = true;
-      adapter.locked = true;
-      sync.refresh();
-      await flush();
-      expect(lastRow()['hasUnreadReply'], false);
-    },
-  );
-
   test('confirmed empty list includes a recommended topic', () async {
     adapter.empty = true;
     sync.accountChanged(member);
@@ -208,8 +187,6 @@ class _Bridge extends ConversationWidgetBridge {
 class _Adapter implements HttpClientAdapter {
   bool empty = false, fail = false, failTopics = false;
   bool multiplePages = false, failSecondPage = false;
-  bool? hasUnreadReply;
-  bool locked = false;
   Completer<void>? pending;
   final paths = <String>[];
   @override
@@ -258,9 +235,6 @@ class _Adapter implements HttpClientAdapter {
                               ? id
                               : '${id.substring(0, id.length - 1)}1',
                           'title': 'My topic',
-                          if (hasUnreadReply != null)
-                            'has_unread_reply': hasUnreadReply,
-                          'locked': locked,
                           'conversation_type': 'FREE_CHAT',
                           'message_count': 1,
                           'status': 'ACTIVE',

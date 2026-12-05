@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from sqlalchemy import desc, func, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import NoResultFound
 
 from domains.conversation.enums import ConversationStatus
@@ -66,23 +66,13 @@ class ConversationRepository:
             return True
         return self.db.query(ProfileModel.is_guest).filter_by(id=user_id).scalar() is True
 
-    @staticmethod
-    def _awaiting_user_reply():
-        """읽음과 무관하게 이후 사용자 발화가 없는 AI 답변만 표시해요."""
-        user_message = aliased(MessageModel)
-        return ~select(user_message.id).where(
-            user_message.conversation_id == MessageModel.conversation_id,
-            user_message.role == MessageRole.USER,
-            user_message.created_at >= MessageModel.created_at,
-        ).correlate(MessageModel).exists()
-
     def unread_reply_count(self, user_id: str) -> int:
-        """기존 API 이름을 유지하며 회원의 미답장 AI 메시지를 집계해요."""
+        """회원의 아직 읽지 않은 AI 메시지를 집계해요."""
         return self.db.query(MessageModel.id).join(
             ConversationModel, MessageModel.conversation_id == ConversationModel.id,
         ).join(ProfileModel, ConversationModel.user_id == ProfileModel.id).filter(
             ProfileModel.id == user_id, ProfileModel.is_guest.is_(False),
-            MessageModel.role == MessageRole.ASSISTANT, self._awaiting_user_reply(),
+            MessageModel.role == MessageRole.ASSISTANT, MessageModel.read_at.is_(None),
         ).count()
 
     def unread_conversation_ids(self, user_id: str, conversation_ids: list[str]) -> set[str]:
@@ -94,7 +84,7 @@ class ConversationRepository:
         ).join(ProfileModel, ConversationModel.user_id == ProfileModel.id).filter(
             ProfileModel.id == user_id, ProfileModel.is_guest.is_(False),
             ConversationModel.id.in_(conversation_ids),
-            MessageModel.role == MessageRole.ASSISTANT, self._awaiting_user_reply(),
+            MessageModel.role == MessageRole.ASSISTANT, MessageModel.read_at.is_(None),
         ).distinct().all()
         return {row[0] for row in rows}
 

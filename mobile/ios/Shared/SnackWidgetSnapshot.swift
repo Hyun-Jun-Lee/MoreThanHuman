@@ -94,6 +94,155 @@ struct SnackWidgetSnapshot: Codable {
 
 }
 
+// 홈 LanguageSnackContent의 카드·섹션·간격을 유지한 전체 콘텐츠예요.
+struct SnackStyledPart {
+  let text: NSAttributedString
+  var spacing: CGFloat = 0
+}
+
+struct SnackStyledBlock {
+  let parts: [SnackStyledPart]
+  let isCard: Bool
+  var padding: CGFloat = 16
+
+  var text: NSAttributedString {
+    let result = NSMutableAttributedString(string: "")
+    for (index, part) in parts.enumerated() {
+      if index > 0 { result.append(NSAttributedString(string: "\n")) }
+      result.append(part.text)
+    }
+    return result
+  }
+
+  func height(width: CGFloat) -> CGFloat {
+    let inset: CGFloat = isCard ? padding * 2 : 0
+    return parts.reduce(inset) { sum, part in
+      sum + part.spacing + ceil(part.text.boundingRect(
+        with: CGSize(width: max(1, width - inset - 4), height: .greatestFiniteMagnitude),
+        options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil).height) + 2
+    }
+  }
+}
+
+struct SnackStyledRow {
+  let blocks: [SnackStyledBlock]
+  var spacing: CGFloat = 16
+  func height(width: CGFloat) -> CGFloat {
+    let columnWidth = (width - CGFloat(blocks.count - 1) * 16) / CGFloat(blocks.count)
+    return blocks.map { $0.height(width: columnWidth) }.max() ?? 0
+  }
+}
+
+func snackFont(_ size: CGFloat, bold: Bool = false) -> UIFont {
+  UIFont(name: bold ? "Freesentation-7Bold" : "Freesentation-4Regular", size: size)
+    ?? UIFont.systemFont(ofSize: size, weight: bold ? .bold : .regular)
+}
+
+extension SnackWidgetContent {
+  // 긴 말투·연어 표현은 여백을 먼저 줄이고 줄바꿈 너비를 조절해 과도한 축소를 피합니다.
+  func fittedLayout(width: CGFloat, height: CGFloat) -> SnackStyledLayout {
+    let compact = ["register_contrast", "collocation"].contains(contentType)
+    let baseWidth = max(300, width)
+    var best: SnackStyledLayout?
+    let steps = compact ? 24 : 0
+    for step in 0...steps {
+      let candidateWidth = baseWidth + CGFloat(step) * 16
+      var rows = styledRows(width: candidateWidth)
+      if compact {
+        rows = rows.map { row in
+          SnackStyledRow(blocks: row.blocks.map { block in
+            SnackStyledBlock(parts: block.parts.map {
+              SnackStyledPart(text: $0.text, spacing: $0.spacing * 0.6)
+            }, isCard: block.isCard, padding: 10)
+          }, spacing: row.spacing * 0.6)
+        }
+      }
+      let naturalHeight = rows.reduce(CGFloat(0)) { $0 + $1.spacing + $1.height(width: candidateWidth) }
+      let scale = min(1, width / candidateWidth, height / max(1, naturalHeight))
+      if best == nil || scale > best!.scale {
+        best = SnackStyledLayout(rows: rows, width: candidateWidth, height: naturalHeight, scale: scale)
+      }
+    }
+    return best!
+  }
+
+  func styledRows(width: CGFloat) -> [SnackStyledRow] {
+    let ko = explanationLanguage == "ko"
+    func text(_ value: String, size: CGFloat = 14, bold: Bool = false,
+              secondary: Bool = false) -> NSAttributedString {
+      NSAttributedString(string: value, attributes: [
+        .font: snackFont(size, bold: bold),
+        .foregroundColor: secondary ? UIColor(white: 0.35, alpha: 1) : UIColor.black,
+      ])
+    }
+    var rows: [SnackStyledRow] = []
+    if contentType == "regional_variant", let meaning = payload.meaning {
+      rows.append(SnackStyledRow(blocks: [SnackStyledBlock(parts: [SnackStyledPart(text: text(meaning))], isCard: false)]))
+    }
+    let items = payload.items ?? [SnackWidgetExpression(expression: payload.expression ?? "",
+      label: nil, meaning: payload.meaning, usage: payload.usage,
+      example: payload.example, exampleTranslation: payload.exampleTranslation)]
+    let cores = items.map { item in
+      var parts: [SnackStyledPart] = []
+      if let label = item.label {
+        let display = contentType == "register_contrast" ? snackDisplayLabel(label, korean: ko) : label
+        let size: CGFloat = ["register_contrast", "regional_variant"].contains(contentType) ? 15 : 14
+        parts.append(SnackStyledPart(text: text(display, size: size, bold: true)))
+      }
+      parts.append(SnackStyledPart(text: text(item.expression, size: 24, bold: true), spacing: parts.isEmpty ? 0 : 8))
+      if let detail = item.meaning ?? item.usage {
+        parts.append(SnackStyledPart(text: text(detail), spacing: 12))
+      }
+      return SnackStyledBlock(parts: parts, isCard: true)
+    }
+    let comparison = SnackStyledRow(blocks: cores)
+    if cores.count == 2, width >= 300, items.allSatisfy({ $0.expression.unicodeScalars.count <= 18 }) {
+      rows.append(comparison)
+    } else {
+      rows += cores.map { SnackStyledRow(blocks: [$0]) }
+    }
+    let examples = items.filter { $0.example != nil }
+    if !examples.isEmpty {
+      rows.append(SnackStyledRow(blocks: [SnackStyledBlock(parts: [SnackStyledPart(
+        text: text(ko ? "이렇게 써요" : "In conversation", size: 15, bold: true))], isCard: false)], spacing: 20))
+    }
+    for (index, item) in examples.enumerated() {
+      let example = item.example!
+      let highlighted = NSMutableAttributedString(attributedString: text(example))
+      let escaped = NSRegularExpression.escapedPattern(for: item.expression)
+      let startsWithWord = item.expression.first?.isLetter == true || item.expression.first?.isNumber == true
+      let endsWithWord = item.expression.last?.isLetter == true || item.expression.last?.isNumber == true
+      let pattern = (startsWithWord ? "(?<![\\p{L}\\p{N}])" : "") + escaped + (endsWithWord ? "(?![\\p{L}\\p{N}])" : "")
+      if !item.expression.isEmpty, let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) {
+        for match in regex.matches(in: example, range: NSRange(location: 0, length: highlighted.length)) {
+          highlighted.addAttribute(.font, value: snackFont(14, bold: true), range: match.range)
+        }
+      }
+      var parts = [SnackStyledPart(text: highlighted)]
+      if let translation = item.exampleTranslation {
+        parts.append(SnackStyledPart(text: text(translation, secondary: true), spacing: 4))
+      }
+      rows.append(SnackStyledRow(blocks: [SnackStyledBlock(parts: parts, isCard: false)], spacing: index == 0 ? 8 : 24))
+    }
+    if contentType == "idiomatic_expression", let usage = payload.usage {
+      let parts = [
+        SnackStyledPart(text: text(ko ? "언제 쓰나요?" : "When to use it", size: 15, bold: true)),
+        SnackStyledPart(text: text(usage), spacing: 8),
+      ]
+      rows.append(SnackStyledRow(blocks: [SnackStyledBlock(parts: parts, isCard: false)], spacing: 24))
+    }
+    if !rows.isEmpty { rows[0].spacing = 0 }
+    return rows
+  }
+}
+
+struct SnackStyledLayout {
+  let rows: [SnackStyledRow]
+  let width: CGFloat
+  let height: CGFloat
+  let scale: CGFloat
+}
+
 struct SnackWidgetBasket: Codable {
   var day: String
   var consumed: Int
@@ -338,8 +487,6 @@ struct ConversationWidgetSnapshot: Codable {
   struct Conversation: Codable {
     let id: String
     let title: String
-    var hasUnreadReply: Bool? = nil
-    var showsReplyBadge: Bool { hasUnreadReply == true }
   }
   struct Topic: Codable { let id: String; let text: String }
   let scope: String

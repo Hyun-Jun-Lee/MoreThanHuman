@@ -52,10 +52,10 @@ class AppCopy {
 
   String get accentChoiceTitle => isKorean ? '억양을 골라 보세요' : 'Choose an accent';
 
-  String get badgeTitle => isKorean ? '답장 알림' : 'Reply reminders';
+  String get badgeTitle => isKorean ? '새 답변 배지' : 'New reply badges';
   String get badgeExplanation => isKorean
-      ? '아직 답장하지 않은 AI 답변이 있으면 앱 아이콘에 알림을 표시해요'
-      : 'Show a badge on the app icon when an AI reply is waiting for your response.';
+      ? '아직 확인하지 않은 AI 답변이 있으면 앱 아이콘에 배지를 표시해요'
+      : 'Show a badge on the app icon when you have unread AI replies.';
   String get badgeEnable => isKorean ? '배지 사용' : 'Use badge';
   String get badgeSkip => isKorean ? '사용하지 않기' : 'Not now / turn off';
   String get badgeSettings => isKorean ? '설정 열기' : 'Open settings';
@@ -443,7 +443,7 @@ class AppCopy {
   String get aiConsentTitle =>
       isKorean ? 'AI 대화를 위한 동의' : 'Consent for AI conversations';
   String get unreadReplyLabel =>
-      isKorean ? '아직 답장하지 않은 AI 답변 있음' : 'AI reply awaiting your response';
+      isKorean ? '아직 확인하지 않은 AI 답변 있음' : 'Unread AI reply';
   String get aiConsentRequiredLabel =>
       isKorean ? '[필수] AI 데이터 처리 동의' : '[Required] AI data processing';
   String get aiConsentRequiredWarning => isKorean

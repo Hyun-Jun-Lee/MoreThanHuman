@@ -51,32 +51,6 @@ struct CloseSnackContentIntent: AppIntent {
   }
 }
 
-struct ShowSnackPageIntent: AppIntent {
-  static var title: LocalizedStringResource = "스낵 내용 넘기기"
-  static var openAppWhenRun = false
-
-  @Parameter(title: "방향") var direction: Int
-  @Parameter(title: "페이지 수", default: 1) var pageCount: Int
-
-  init() {}
-
-  init(direction: Int, pageCount: Int) {
-    self.pageCount = pageCount
-    self.direction = direction
-  }
-
-  func perform() async throws -> some IntentResult {
-    guard var snapshot = SnackWidgetStore.current(), snapshot.showingContent == true else {
-      return .result()
-    }
-    let last = max(pageCount - 1, 0)
-    let current = min(max(snapshot.page, 0), last)
-    snapshot.page = min(max(current + direction, 0), last)
-    SnackWidgetStore.save(snapshot, reload: false)
-    return .result()
-  }
-}
-
 struct SnackWidgetEntry: TimelineEntry {
   let date: Date
   let snapshot: SnackWidgetSnapshot?
@@ -110,8 +84,7 @@ struct SnackWidgetView: View {
   private var widgetBackground: Color {
     if let snapshot = entry.snapshot,
        snapshot.showingContent == true,
-       let snack = snapshot.currentSnack,
-       !snapshot.pairedPages.isEmpty {
+       let snack = snapshot.currentSnack {
       return backgroundColor(snack.contentType)
     }
     return tomatoBackground
@@ -123,9 +96,8 @@ struct SnackWidgetView: View {
         ConversationWidgetView(snapshot: entry.conversations, scope: entry.conversationScope)
       } else if let snapshot = entry.snapshot,
          snapshot.showingContent == true,
-         let snack = snapshot.currentSnack,
-         !snapshot.pairedPages.isEmpty {
-        contentCard(snapshot: snapshot, snack: snack)
+         let snack = snapshot.currentSnack {
+        contentCard(snack: snack)
           .transition(.identity)
       } else {
         tomatoCard
@@ -188,55 +160,64 @@ struct SnackWidgetView: View {
     .buttonStyle(.plain)
   }
 
-  private func contentCard(snapshot: SnackWidgetSnapshot, snack: SnackWidgetContent) -> some View {
+  private func contentCard(snack: SnackWidgetContent) -> some View {
     GeometryReader { geometry in
-      let padding: CGFloat = isLarge ? 16 : 8
-      let fontSize: CGFloat = isLarge ? 18 : 16
-      let bodyHeight = max(20, geometry.size.height - padding * 2 - 92)
-      let pages = snapshot.readingPages(width: geometry.size.width - padding * 2,
-                                       height: bodyHeight, fontSize: fontSize)
-      let page = min(max(snapshot.page, 0), max(0, pages.count - 1))
-      VStack(alignment: .leading, spacing: 4) {
+      let padding: CGFloat = 8
+      let availableWidth = max(1, geometry.size.width - padding * 2)
+      let bodyHeight = max(1, geometry.size.height - padding * 2 - 36)
+      let layout = snack.fittedLayout(width: availableWidth, height: bodyHeight)
+      let rows = layout.rows
+      let contentWidth = layout.width
+      let naturalHeight = layout.height
+      let scale = layout.scale
+      VStack(alignment: .leading, spacing: 8) {
         HStack {
           Text(typeLabel(snack.contentType, language: snack.explanationLanguage))
-            .font(.system(size: isLarge ? 15 : 12, weight: .semibold))
+            .font(.custom("Freesentation-7Bold", fixedSize: 18))
             .lineLimit(1)
             .minimumScaleFactor(0.85)
           Spacer()
           Button(intent: CloseSnackContentIntent()) {
-            Image(systemName: "xmark").frame(width: 28, height: 28)
+            Image(systemName: "xmark")
+              .font(.system(size: 18, weight: .medium))
+              .foregroundStyle(Color(red: 0x6B / 255, green: 0x72 / 255, blue: 0x80 / 255))
+              .frame(width: 28, height: 28)
           }
           .buttonStyle(.plain)
           .accessibilityLabel(snack.explanationLanguage == "ko" ? "스낵 닫기" : "Close snack")
         }.frame(height: 28)
-        if !pages.isEmpty {
-          Text(pages[page].title)
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(.secondary)
-            .frame(height: 16, alignment: .leading)
-          Text(pages[page].body.trimmingCharacters(in: .whitespacesAndNewlines))
-            .font(.system(size: fontSize))
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, minHeight: bodyHeight, maxHeight: bodyHeight, alignment: .topLeading)
-          Spacer(minLength: 0)
-          HStack {
-            Button(intent: ShowSnackPageIntent(direction: -1, pageCount: pages.count)) {
-              Image(systemName: "chevron.left").frame(width: 40, height: 28)
-            }.disabled(page == 0)
-              .accessibilityLabel(snack.explanationLanguage == "ko" ? "이전 내용" : "Previous page")
-            Spacer()
-            Text("\(page + 1) / \(pages.count)").font(.system(size: 12))
-            Spacer()
-            Button(intent: ShowSnackPageIntent(direction: 1, pageCount: pages.count)) {
-              Image(systemName: "chevron.right").frame(width: 40, height: 28)
-            }.disabled(page == pages.count - 1)
-              .accessibilityLabel(snack.explanationLanguage == "ko" ? "다음 내용" : "Next page")
-          }.buttonStyle(.plain)
+        VStack(alignment: .leading, spacing: 0) {
+          ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+            HStack(alignment: .top, spacing: 16) {
+              ForEach(Array(row.blocks.enumerated()), id: \.offset) { _, block in
+                VStack(alignment: .leading, spacing: 0) {
+                  ForEach(Array(block.parts.enumerated()), id: \.offset) { _, part in
+                    Text(AttributedString(part.text))
+                      .fixedSize(horizontal: false, vertical: true)
+                      .padding(.top, part.spacing)
+                  }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(block.isCard ? block.padding : 0)
+                .background {
+                  if block.isCard {
+                    RoundedRectangle(cornerRadius: 6).fill(Color.white.opacity(0.55))
+                  }
+                }
+              }
+            }
+            .padding(.top, row.spacing)
+          }
         }
+        .frame(width: contentWidth, height: naturalHeight, alignment: .topLeading)
+        .scaleEffect(scale, anchor: .topLeading)
+        .frame(width: contentWidth * scale, height: naturalHeight * scale, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       }
       .padding(padding)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
+    .foregroundStyle(Color.black)
     .background(backgroundColor(snack.contentType))
   }
 
@@ -334,40 +315,80 @@ struct ConversationWidgetView: View {
   }
 
   var body: some View {
+    GeometryReader { geometry in
+      VStack(spacing: 8) {
+        HStack(spacing: 12) {
+          Image("ConversationLogo")
+            .resizable()
+            .scaledToFit()
+            .frame(width: geometry.size.width * 0.27)
+            .frame(width: geometry.size.width * 0.3)
+            .accessibilityHidden(true)
+          conversationContent(width: max(0, geometry.size.width * 0.7 - 12))
+            .frame(width: max(0, geometry.size.width * 0.7 - 12))
+        }
+        .frame(maxHeight: .infinity)
+        .clipped()
+        if let snapshot, snapshot.loaded,
+           snapshot.conversations.count >= 3 || snapshot.conversations.isEmpty && snapshot.availableTopics.count > 1 {
+          pageControls(snapshot)
+        }
+      }
+    }
+    .foregroundStyle(Color.primary)
+    .padding(.vertical, 2)
+    .privacySensitive()
+  }
+
+  private func conversationContent(width: CGFloat) -> some View {
     VStack(alignment: .leading, spacing: 4) {
       if let snapshot, snapshot.loaded {
         if !snapshot.conversations.isEmpty {
           ForEach(snapshot.visibleConversations, id: \.id) { conversation in
             Link(destination: url("conversation", id: conversation.id)) {
               HStack(spacing: 8) {
-                Image("TomatoWhole")
-                  .resizable()
-                  .scaledToFit()
-                  .frame(width: 20, height: 20)
-                  .accessibilityHidden(true)
                 HStack(spacing: 4) {
                   Text(conversation.title)
                     .font(.system(size: 14, weight: .medium))
                     .lineLimit(1)
+                    .truncationMode(.tail)
                   Image(systemName: "chevron.right")
                     .font(.system(size: 10))
                     .fixedSize()
                     .accessibilityHidden(true)
                 }
                 Spacer(minLength: 8)
-                Circle()
-                  .fill(Color(red: 186.0 / 255, green: 26.0 / 255, blue: 26.0 / 255))
-                  .frame(width: 10, height: 10)
-                  .opacity(conversation.showsReplyBadge ? 1 : 0)
-                  .accessibilityHidden(true)
               }
               .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
               .contentShape(Rectangle())
               .accessibilityElement(children: .ignore)
-              .accessibilityLabel(conversation.title + (conversation.showsReplyBadge
-                ? (ko ? ", 미답변" : ", Unanswered reply") : ""))
+              .accessibilityLabel(conversation.title)
             }
           }
+          if snapshot.visibleConversations.count < 3 {
+            if snapshot.visibleConversations.count == 1 {
+              Color.clear.frame(height: 22).accessibilityHidden(true)
+            }
+            Link(destination: url("new")) {
+              HStack(spacing: 4) {
+                Image(systemName: "plus")
+                  .font(.system(size: 11.7, weight: .semibold))
+                  .accessibilityHidden(true)
+                Text(ko ? "대화를 시작하세요" : "Start a conversation")
+                  .font(.system(size: 11.7, weight: .semibold))
+                  .lineLimit(1)
+                  .minimumScaleFactor(0.8)
+              }
+              .foregroundStyle(Color.white)
+              .padding(.horizontal, 9)
+              .frame(width: width * 0.9, height: 28.8)
+              .background(Color.black, in: Capsule())
+              .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+
+          }
+          Spacer(minLength: 0)
         } else {
           Text(snapshot.currentTopic?.text ?? (ko ? "어떤 이야기부터 나눠볼까요?" : "What would you like to talk about?"))
             .font(.system(size: 16, weight: .medium)).lineLimit(2)
@@ -379,10 +400,6 @@ struct ConversationWidgetView: View {
                  : (ko ? "이 주제로 대화 시작하기 →" : "Start with this topic →"))
               .font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
           }
-        }
-        if snapshot.conversations.count >= 3 || snapshot.availableTopics.count > 1 && snapshot.conversations.isEmpty {
-          Spacer(minLength: 0)
-          pageControls(snapshot)
         }
       } else {
         Spacer(minLength: 0)
@@ -397,10 +414,7 @@ struct ConversationWidgetView: View {
         Spacer(minLength: 0)
       }
     }
-    .foregroundStyle(Color.primary)
-    .padding(.vertical, 2)
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .privacySensitive()
+    .frame(maxWidth: .infinity, alignment: .leading)
   }
 
   private func pageControls(_ snapshot: ConversationWidgetSnapshot) -> some View {

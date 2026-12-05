@@ -95,13 +95,7 @@ class ConversationWidgetSync {
         'loaded': true,
         'updatedAt': DateTime.now().toUtc().toIso8601String(),
         'conversations': conversations
-            .map(
-              (c) => {
-                'id': c.id,
-                'title': c.title,
-                'hasUnreadReply': c.hasUnreadReply && !c.locked,
-              },
-            )
+            .map((c) => {'id': c.id, 'title': c.title})
             .toList(),
         'topic': topics?.firstOrNull,
         'topics': topics,

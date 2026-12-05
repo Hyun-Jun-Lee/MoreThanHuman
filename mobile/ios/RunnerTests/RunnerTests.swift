@@ -5,17 +5,6 @@ import XCTest
 
 class RunnerTests: XCTestCase {
 
-  func testConversationWidgetReplyBadgeDecodingIsBackwardCompatible() throws {
-    for flag in [nil, false, true] as [Bool?] {
-      var payload: [String: Any] = ["id": "550e8400-e29b-41d4-a716-446655440000", "title": "Topic"]
-      if let flag { payload["hasUnreadReply"] = flag }
-      let data = try JSONSerialization.data(withJSONObject: payload)
-      let conversation = try JSONDecoder().decode(ConversationWidgetSnapshot.Conversation.self, from: data)
-      XCTAssertEqual(conversation.showsReplyBadge, flag == true)
-    }
-  }
-
-
   func testConversationWidgetPaginationAndStaleButtons() throws {
     defer { ConversationWidgetStore.activate(nil) }
     let scope = "pagination-test|ko|en"
@@ -232,10 +221,46 @@ class RunnerTests: XCTestCase {
     let allText = pages.map(\.body).joined()
     XCTAssertTrue(allText.contains("듣는 사람에 초점을 둬요."))
 
+    let styled = snack.styledRows(width: 300)
+    XCTAssertEqual(styled.first?.blocks.count, 2)
+    XCTAssertTrue(styled.first!.blocks.allSatisfy(\.isCard))
+    let rendered = styled.flatMap(\.blocks).map { $0.text.string }.joined()
+    XCTAssertTrue(rendered.contains("Say hello.\n안녕하세요라고 말해요."))
+    let example = styled.flatMap(\.blocks).first { $0.text.string.contains("Say hello.") }!
+    let range = (example.text.string as NSString).range(of: "Say")
+    let font = example.text.attribute(.font, at: range.location, effectiveRange: nil) as! UIFont
+    XCTAssertTrue(font.fontDescriptor.symbolicTraits.contains(.traitBold))
+    var longSnack = snack
+    let longDetail = String(repeating: "긴 설명 👨‍👩‍👧‍👦과 예문을 모두 보존해요. ", count: 20)
+    longSnack.payload.items![0].usage = longDetail
+    longSnack.payload.items![0].example = "Say hello, yesterday is not say."
+    for width: CGFloat in [240, 300] {
+      let longPages = longSnack.styledRows(width: width)
+      let preserved = longPages.flatMap(\.blocks).map { $0.text.string }.joined()
+      XCTAssertTrue(preserved.contains(longDetail))
+      let fullHeight = longPages.reduce(CGFloat(0)) { $0 + $1.spacing + $1.height(width: width) }
+      let scale = min(1, 160 / fullHeight)
+      XCTAssertLessThanOrEqual(fullHeight * scale, 160.001)
+      XCTAssertEqual(longPages.filter { $0.blocks.contains { $0.text.string == "이렇게 써요" } }.count, 1)
+      let exampleBlock = longPages.flatMap(\.blocks)
+        .first { $0.text.string.contains("yesterday") }!
+      let middle = (exampleBlock.text.string as NSString).range(of: "yesterday")
+      let regular = exampleBlock.text.attribute(.font, at: middle.location, effectiveRange: nil) as! UIFont
+      XCTAssertFalse(regular.fontDescriptor.symbolicTraits.contains(.traitBold))
+    }
+
   }
 
   func testNewTypesDecodeAndRoundTripWithoutLosingPayload() throws {
     let payloads: [(String, [String: Any])] = [
+      ("regional_variant", ["meaning": "감자튀김", "items": [
+        ["expression": "fries", "label": "미국"], ["expression": "chips", "label": "영국"]]]),
+      ("usage_contrast", ["items": [
+        ["expression": "say", "usage": "내용", "example": "Say hello."],
+        ["expression": "tell", "usage": "대상", "example": "Tell me."]]]),
+      ("homonym", ["items": [
+        ["expression": "bank", "meaning": "은행", "example": "Go to the bank."],
+        ["expression": "bank", "meaning": "강둑", "example": "Walk along the bank."]]]),
       ("register_contrast", ["situation": "도움을 요청할 때", "items": [
         ["expression": "Help me", "label": "친구", "usage": "편하게", "example": "Help me."],
         ["expression": "Could you help?", "label": "정중하게", "usage": "공손하게", "example": "Could you help?"]]]),
@@ -253,6 +278,31 @@ class RunnerTests: XCTestCase {
       decoder.keyDecodingStrategy = .convertFromSnakeCase
       let snack = try decoder.decode(SnackWidgetContent.self, from: JSONSerialization.data(withJSONObject: raw))
       XCTAssertTrue(snack.isValid)
+      let rows = snack.styledRows(width: 320)
+      let cards = rows.flatMap(\.blocks).filter(\.isCard)
+      XCTAssertEqual(cards.count, kind == "idiomatic_expression" ? 1 : 2)
+      let exampleHeaders = rows.flatMap(\.blocks).filter { $0.text.string == "이렇게 써요" }
+      XCTAssertEqual(exampleHeaders.count, kind == "regional_variant" ? 0 : 1)
+      if ["register_contrast", "collocation"].contains(kind) {
+        var longSnack = snack
+        longSnack.payload.items![0].expression = "Could you give me a hand?"
+        longSnack.payload.items![1].expression = "Would you mind helping me?"
+        for width: CGFloat in [280, 320] {
+          let original = longSnack.styledRows(width: max(300, width))
+          let originalHeight = original.reduce(CGFloat(0)) { $0 + $1.spacing + $1.height(width: max(300, width)) }
+          let originalScale = min(1, width / max(300, width), 230 / originalHeight)
+          let fitted = longSnack.fittedLayout(width: width, height: 230)
+          XCTAssertGreaterThan(fitted.scale, originalScale)
+          XCTAssertLessThanOrEqual(fitted.width * fitted.scale, width + 0.01)
+          XCTAssertLessThanOrEqual(fitted.height * fitted.scale, 230.01)
+          XCTAssertEqual(fitted.rows.flatMap(\.blocks).map { $0.text.string },
+                         original.flatMap(\.blocks).map { $0.text.string })
+        }
+      }
+      if kind == "regional_variant" {
+        XCTAssertEqual(rows.first?.blocks.first?.text.string, "감자튀김")
+        XCTAssertEqual(rows[1].blocks.count, 2)
+      }
       let snapshot = SnackWidgetSnapshot(userId: "user", language: "en",
         basket: SnackWidgetBasket(day: "2026-11-26", consumed: 5, resetId: "reset", snacks: Array(repeating: snack, count: 12)), page: 0)
       XCTAssertTrue(snapshot.isValid)
@@ -263,6 +313,11 @@ class RunnerTests: XCTestCase {
       let saved = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
       XCTAssertEqual(saved["payload"] as? NSDictionary, payload as NSDictionary)
       if kind == "idiomatic_expression" {
+        let styled = snack.styledRows(width: 280)
+        let text = styled.flatMap(\.blocks).map { $0.text.string }.joined()
+        XCTAssertTrue(text.contains("break the ice\n어색함을 풀다"))
+        XCTAssertTrue(text.contains("언제 쓰나요?\n첫 만남"))
+        XCTAssertFalse(text.contains("얼음을 깨다")) // 홈 팝업과 동일한 표시 항목
         XCTAssertEqual(snack.payload.displayItems.count, 1)
         XCTAssertEqual(snapshot.pairedPages.first?.title, "실제 의미")
         XCTAssertTrue(snapshot.pairedPages.contains { $0.title == "실제 의미" && $0.body.contains("어색함을 풀다") })
