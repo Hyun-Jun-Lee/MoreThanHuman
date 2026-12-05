@@ -343,20 +343,12 @@ class _GoogleMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return Image.asset(
+      'assets/images/auth/google_g.png',
       width: AppSize.icon,
       height: AppSize.icon,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.xs)),
-      ),
-      child: Text(
-        'G',
-        style: AppTypography.caption.copyWith(
-          color: Theme.of(context).colorScheme.onSurface,
-        ),
-      ),
+      fit: BoxFit.contain,
+      excludeFromSemantics: true,
     );
   }
 }

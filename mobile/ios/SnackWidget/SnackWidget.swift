@@ -110,10 +110,13 @@ struct SnackWidgetView: View {
   private var tomatoCard: some View {
     Group {
       if isLarge {
-        tomatoControl(size: 150)
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .overlay(alignment: .top) { tomatoTitle }
-          .padding(18)
+        GeometryReader { geometry in
+          let size = max(0, min(200, min(geometry.size.width, geometry.size.height - 56)))
+          tomatoControl(size: size)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .top) { tomatoTitle }
+        }
+        .padding(18)
       } else {
         VStack(spacing: 8) {
           tomatoTitle

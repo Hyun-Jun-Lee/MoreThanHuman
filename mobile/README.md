@@ -324,3 +324,5 @@ flutter run --dart-define-from-file=.env.local.json
 # Android emulator
 flutter run --dart-define-from-file=.env.local.json
 ```
+
+2026-12-05 위젯 v3.13: 큰 위젯의 바구니·토마토 이미지를 기존 150pt에서 최대 200pt로 확대해요. 가용 너비와 제목 여유 공간을 제외한 높이에 맞춰 축소해 제목과 이미지가 겹치지 않아요.
