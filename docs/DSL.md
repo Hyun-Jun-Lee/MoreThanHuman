@@ -1016,3 +1016,14 @@ module LLM {
 회원·관리자는 슬롯·대화권 잔액과 무관하게 모든 소유 대화의 미확인 assistant 메시지 수를 집계하고 게스트의 배지 개수는 항상 0이에요. 읽음은 해당 소유 대화의 명시한 assistant ID에만 적용하며 반복 요청은 읽음 시각을 바꾸지 않아요. 타 계정 대화는 404, 잠긴 게스트 대화는 409, 입력 오류는 422예요. 타 대화 ID·사용자 메시지는 무시해요. `read_at`이 null인 AI 답변만 집계하며 읽음 저장 즉시 배지를 해제해요. 사용자 발화만으로 읽음 처리하지 않고 이미 읽은 답변은 시간 경과·앱 복귀에도 다시 집계하지 않아요. 새 AI 답변은 확인하기 전까지 집계해요. 기존 `unread_count`·`has_unread_reply` 필드명과 경로는 유지하며 기존 기록에도 적용해요. AI 처리 동의는 조회·읽음의 선행 조건이 아니에요.
 
 화면·권한·동시성 계약은 [iOS 미확인 배지](../.agent/_contracts/IOS_UNREAD_BADGE.md)를 따라요.
+
+### Google Play 일회성 구매 — v1, 2026-12-02
+
+기존 다섯 상품 ID와 계정 잔액을 공유해요. 구매 전 회원만 `POST /api/billing/google/account/`를 호출해 `{account_id}`를 받아요. 이 서버 발급 HMAC 식별자를 Play `obfuscatedAccountId`에 전달하며 UUID·이메일을 직접 보내지 않아요.
+
+- `POST /api/billing/google/verify/`: 회원 Bearer와 `{purchase_token}`. 서버가 고정 패키지의 ProductPurchaseV2를 조회해 상품·수량 1·구매 상태·계정 귀속을 확인해요. PENDING은 `{delivery_status: pending, terminal: false, consumed: false}`이며 지급하지 않아요. 지급·환불·삭제 완료는 `terminal: true`, `delivery_status: granted|revoked|deleted`, `consumed`를 반환해요. granted에는 기존 entitlement 필드도 포함해요.
+- 계정 불일치는 409 `PURCHASE_ACCOUNT_CONFLICT`, 검증 불가는 400 `INVALID_GOOGLE_PURCHASE`, Google 일시 장애는 503 `GOOGLE_UNAVAILABLE`예요. 미설정 환경은 503이에요.
+- `POST /api/billing/google/notifications/`: Pub/Sub `{message: {messageId, data: base64(JSON)}}`와 Google OIDC Bearer를 검증해요. packageName을 검사하고 일회성·voided 알림의 토큰을 Google에서 다시 조회해요. 중복 messageId는 멱등 처리하며 처리 실패는 503으로 재전송을 요청해요.
+- `purchase_deliveries.provider=google`, 거래 키 `google:SHA256(token)`, 대화권 lot `source=google`을 사용해 Apple 지급과 분리해요. profile 잠금에서 지급과 암호화 소비 작업을 함께 commit한 뒤 Google consume을 실행해요. 앱은 Play consume·acknowledge를 실행하지 않아요.
+- 시작·복귀·로그인 후 미소비 구매를 재조회해 원래 회원에게 검증해요. 서버 소비 실패 시 지급을 반복하지 않으며 영속 작업과 RTDN·Voided Purchases 재조정으로 복구해요. 환불은 해당 거래의 남은 슬롯·대화권을 회수하고 먼저 도착한 환불도 재지급을 막아요.
+- 삭제는 계정 매핑·지급 기록을 제거하고 HMAC tombstone을 남겨요. 소비 미완료 작업은 사용자 ID를 분리하고 처리에 필요한 암호화 토큰만 일시 보존해요. 소비·환불 완료 후 토큰을 지워요.

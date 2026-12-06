@@ -34,3 +34,7 @@
 
 
 운영 활성화 전 수동 검증은 [운영 가이드](../../docs/OPERATIONS.md#대화-이용-권한-활성화)를 따라요.
+
+### Play 공유 원장 v3.1 — 2026-12-02
+
+Android는 같은 다섯 소비성 상품을 Google Play로 구매해요. 서버가 발급한 계정 HMAC과 ProductPurchaseV2를 검증해 provider별 멱등 지급하며 consume은 DB 지급 후 서버가 실행해요. RTDN·소비 재시도·Voided Purchases가 미완료 거래와 환불을 복구해요. Apple/Play 잔액은 동일한 tomatalk 계정에서 함께 사용해요. 상세 요청·응답은 [DSL](../../docs/DSL.md#google-play-일회성-구매--v1-2026-12-02)을 기준으로 해요.

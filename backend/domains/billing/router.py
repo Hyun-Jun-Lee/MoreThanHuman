@@ -14,6 +14,8 @@ from shared.types import SuccessResponse
 from shared.billing_tombstones import keyring, TombstoneKeysMissing
 
 router = APIRouter(prefix="/api/billing", tags=["billing"])
+from domains.billing.google_router import router as google_router
+router.include_router(google_router)
 
 
 class VerifyPurchaseRequest(BaseModel):

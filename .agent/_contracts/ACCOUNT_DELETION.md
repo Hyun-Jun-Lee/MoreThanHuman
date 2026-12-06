@@ -26,3 +26,7 @@
 - 기존 Supabase JWT는 사용자 삭제 후 만료 전까지 유효할 수 있으므로 모든 보호 API는 삭제 요청 기록을 확인해요. 이전 토큰으로 프로필을 다시 만들 수 없어야 해요.
 - Apple 로그인 계정은 삭제 직전에 재인증해 토큰 폐기에 사용할 코드를 받아요. 설정 또는 외부 장애로 폐기할 수 없으면 Apple의 수동 연결 해제 경로를 안내하고, 계정 데이터 삭제는 계속 진행해요.
 - 삭제 완료 후 원문 user ID·account token·transaction ID는 남기지 않아요. 거래·계정·사용자 ID HMAC, terminal 상태, key version, 감사 시각과 삭제 영수증 해시만 분리 보관해 재지급·과거 JWT 접근을 막아요. HMAC keyring이 없으면 삭제를 시작하지 않아요.
+
+### Android 연동 v1 — 2026-12-02
+
+Android Apple 회원 탈퇴는 iOS 전용 재인증·Apple authorization code를 호출하지 않아요. 기존 서버 삭제와 `apple_disconnect_required` 수동 연결 해제 안내를 사용해요. Google Play 계정 매핑은 HMAC tombstone으로 바꾸며 미소비 구매 작업은 사용자 ID를 제거하고 암호화 토큰을 소비 완료 때까지 보존해요. 원장·잔액은 삭제하며 재가입에는 지급하지 않아요.

@@ -1,5 +1,5 @@
+import 'package:curitalk/features/billing/store_purchase_service.dart';
 import 'dart:async';
-import 'dart:io';
 import 'package:curitalk/core/notifications/badge_sync_controller.dart';
 
 import 'package:curitalk/app/router/app_router.dart';
@@ -37,6 +37,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   Timer? _recordingTimer;
   Timer? _recoveryTimer;
   _VoiceInputState _voiceInput = const _VoiceInputState.idle();
+  bool _recordingInterrupted = false;
+  bool _cancellingVoice = false;
 
   @override
   void initState() {
@@ -84,8 +86,19 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed &&
+        _voiceInput.phase == _VoiceInputPhase.recording) {
+      _recordingInterrupted = true;
+      unawaited(_cancelVoiceInput());
+    }
     if (state == AppLifecycleState.resumed && mounted) {
       unawaited(_conversationController?.recoverUncertainTurn());
+      if (_recordingInterrupted) {
+        _recordingInterrupted = false;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppCopy.of(context).recordingInterrupted)),
+        );
+      }
       setState(() {});
     }
   }
@@ -310,6 +323,13 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         setState(() => _voiceInput = const _VoiceInputState.starting());
         await _recorder.start();
         if (!mounted) {
+          await _recorder.cancel();
+          return;
+        }
+        final lifecycle = WidgetsBinding.instance.lifecycleState;
+        if (lifecycle != null && lifecycle != AppLifecycleState.resumed) {
+          _recordingInterrupted = true;
+          await _cancelVoiceInput();
           return;
         }
         _startRecordingTimer();
@@ -371,10 +391,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   }
 
   Future<void> _cancelVoiceInput() async {
-    if (!_voiceInput.isRecordingActive) {
+    if (!_voiceInput.isRecordingActive || _cancellingVoice) {
       return;
     }
+    _cancellingVoice = true;
     _stopRecordingTimer();
+    setState(() => _voiceInput = const _VoiceInputState.stopping());
     try {
       await _recorder.cancel();
     } on Object {
@@ -383,6 +405,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     if (mounted) {
       setState(() => _voiceInput = const _VoiceInputState.idle());
     }
+    _cancellingVoice = false;
   }
 
   void _startRecordingTimer() {
@@ -659,7 +682,7 @@ class _ConversationMessageListState
                   onPressed: () => context.push(AppRoute.login),
                   child: Text(copy.signInToContinueLabel),
                 )
-              else if (Platform.isIOS)
+              else if (supportsStorePurchases)
                 TextButton(
                   onPressed: () =>
                       context.push('${AppRoute.paywall}?purpose=buy_turns'),

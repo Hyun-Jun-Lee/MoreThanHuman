@@ -33,8 +33,9 @@ void main() {
     _TestBillingController controller, {
     String? purpose,
     bool admin = false,
+    TargetPlatform platform = TargetPlatform.iOS,
   }) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    debugDefaultTargetPlatformOverride = platform;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     await tester.pumpWidget(
       ProviderScope(
@@ -76,6 +77,16 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('Android shows the same product selection and purchase action', (
+    tester,
+  ) async {
+    final controller = _TestBillingController();
+    await showStore(tester, controller, platform: TargetPlatform.android);
+    expect(find.byKey(const ValueKey('store-purchase')), findsOneWidget);
+    expect(find.text('17회'), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
+  });
 
   testWidgets(
     'shows balances and separate repeat-purchase products without restore',

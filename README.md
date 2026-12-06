@@ -51,6 +51,8 @@ Flutter는 서버 `.env`를 자동으로 읽지 않아요. `mobile/.env.local.js
 
 iOS TestFlight IPA의 앱·위젯 서명 설정은 [운영 가이드](docs/OPERATIONS.md#ios-testflight-배포-서명)를 따라주세요.
 
+Android AAB는 `mobile/`에서 `bash scripts/build_android_bundle.sh <버전명> <버전번호> <공개설정파일>`로 만들어요. 업로드 키와 Android용 HTTPS 설정이 필요하며 [Android 릴리스 빌드](docs/OPERATIONS.md#android-릴리스-빌드)를 먼저 확인해요.
+
 ### 공개 웹사이트
 
 ```bash
@@ -171,3 +173,5 @@ Topic Prep의 요약·카드 도착 시간은 [API 로그와 지연 진단](docs
 | [아키텍처](.agent/architecture.md) | 내부 구조와 데이터 흐름 |
 | [디자인 시스템](docs/design/DESIGN_SYSTEM.md) | UI 토큰과 컴포넌트 기준 |
 | [기여 규칙](AGENTS.md) | 코드·문서·Git 협업 규칙 |
+
+Android Play 복구 작업은 `backend/`에서 `uv run python -m scripts.reconcile_google_play_purchases`로 실행해요. 운영 자격 증명과 DB를 사용하므로 [운영 준비](docs/OPERATIONS.md#android-결제-운영-준비--v1-2026-12-02)를 먼저 확인해요.

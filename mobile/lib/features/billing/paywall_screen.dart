@@ -1,10 +1,10 @@
+import 'package:curitalk/features/billing/store_purchase_service.dart';
 import 'package:curitalk/app/theme/tokens/tokens.dart';
 import 'package:curitalk/core/copy/copy.dart';
 import 'package:curitalk/core/config/app_config.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:curitalk/features/billing/billing_controller.dart';
 import 'package:curitalk/features/billing/billing_repository.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -22,8 +22,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
   bool _focused = false;
   String _selectedProductId = 'com.morethanhuman.curitalk.slots.plus.1';
 
-  bool get _supportsPurchases =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+  bool get _supportsPurchases => supportsStorePurchases;
 
   @override
   void initState() {
@@ -266,7 +265,11 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                     Padding(
                       padding: const EdgeInsets.only(top: 24),
                       child: Text(
-                        state.message == 'account_conflict'
+                        state.message == 'purchase_pending'
+                            ? (ko
+                                  ? '결제 승인을 기다리고 있어요. 완료 후 잔액이 반영돼요.'
+                                  : 'Payment is pending. Your balance will update after approval.')
+                            : state.message == 'account_conflict'
                             ? (ko
                                   ? '원래 구매한 계정으로 로그인해서 다시 시도해 주세요.'
                                   : 'Sign in to the original purchasing account and try again.')

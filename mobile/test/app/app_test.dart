@@ -1,3 +1,7 @@
+import 'package:curitalk/core/storage/snack_widget_bridge.dart';
+import '../support/no_snack_widget_bridge.dart';
+import 'package:curitalk/features/billing/billing_controller.dart';
+import '../support/no_billing_controller.dart';
 import 'dart:async';
 import 'package:curitalk/core/widgets/app_primary_button.dart';
 import 'package:curitalk/app/router/app_router.dart';
@@ -764,6 +768,8 @@ ProviderScope _appScope({
   final accountStorage = _MemorySecureStorage();
   return ProviderScope(
     overrides: [
+      snackWidgetBridgeProvider.overrideWithValue(NoSnackWidgetBridge()),
+      billingControllerProvider.overrideWith(NoBillingController.new),
       tokenStorageProvider.overrideWithValue(tokenStorage),
       installationIdServiceProvider.overrideWithValue(
         InstallationIdService(tokenStorage, generateId: () => _deviceId),

@@ -160,7 +160,7 @@ class _LanguageSnackHomeSectionState
             '$userId.$language.${basket.day}.${basket.resetId}.$_localResetVersion.$_active',
           ),
           basket: basket,
-          onBite: () => ref.read(dailySnackBasketProvider.notifier).takeBite(),
+          onBite: () => ref.read(dailySnackBasketProvider.notifier).requestBite(),
           onInteractionChanged: _interactionChanged,
           onResetForTesting: kDebugMode ? _resetForTesting : null,
         ),

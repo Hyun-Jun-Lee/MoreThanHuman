@@ -39,10 +39,78 @@ class DailySnackBasketController extends AsyncNotifier<DailySnackBasket?> {
   String? _permissionScope;
   bool _unlimitedReplayEnabled = false;
   bool _widgetEnabled = false;
+  Map<String, dynamic>? _nativeSnapshot;
+  bool get _native =>
+      _widgetEnabled && _widgetBridge is AndroidSnackWidgetBridge;
+
+  Future<DailySnackBasket> _seedNative(DailySnackBasket basket) async {
+    if (!_native) return basket;
+    final generation = _generation;
+    final raw = await _widgetBridge.read();
+    if (generation != _generation || !ref.mounted) return basket;
+    final current = jsonDecode(raw!) as Map<String, dynamic>;
+    final result = await (_widgetBridge as AndroidSnackWidgetBridge).command(
+      current,
+      'seed',
+      {
+        'snapshot': {
+          'user_id': _userId,
+          'language': _language,
+          'basket': basket.toJson(),
+          'unlimited_replay_enabled': _unlimitedReplayEnabled,
+        },
+      },
+    );
+    if (generation != _generation || !ref.mounted) return basket;
+    _nativeSnapshot = result;
+    return DailySnackBasket.fromJson(result['basket'], _language);
+  }
+
+  Future<Map<String, dynamic>?> _nativeCommand(
+    String type, [
+    Map<String, dynamic> fields = const {},
+  ]) async {
+    final current = _nativeSnapshot;
+    if (!_native || current == null) return null;
+    final generation = _generation;
+    final result = await (_widgetBridge as AndroidSnackWidgetBridge).command(
+      current,
+      type,
+      fields,
+    );
+    if (!ref.mounted ||
+        generation != _generation ||
+        result['user_id'] != _userId ||
+        result['language'] != _language) {
+      return null;
+    }
+    _nativeSnapshot = result;
+    final basket = DailySnackBasket.fromJson(result['basket'], _language);
+    state = AsyncData(basket);
+    _persist(basket);
+    return result;
+  }
+
+  Future<LanguageSnack?> requestBite() async {
+    if (!_native) return takeBite();
+    try {
+      await refreshFromWidget();
+      final result = await _nativeCommand(
+        _nativeSnapshot?['showing_content'] == true ? 'resume' : 'bite',
+      );
+      if (result?['_applied'] == true && result?['last_snack'] != null) {
+        return LanguageSnack.fromJson(result!['last_snack']);
+      }
+    } on Object {
+      /* 저장 실패 시 소비를 확정하지 않아요. */
+    }
+    return null;
+  }
 
   @override
   Future<DailySnackBasket?> build() async {
     _generation++;
+    _nativeSnapshot = null;
     _pendingResetId = null;
     _interacting = false;
     ref.onDispose(() => _generation++);
@@ -95,8 +163,10 @@ class DailySnackBasketController extends AsyncNotifier<DailySnackBasket?> {
         final restored = DailySnackBasket.fromJson(jsonDecode(raw), language);
         resetId = restored.resetId;
         if (restored.day == DailySnackBasket.dayOf(now())) {
-          _persist(restored);
-          return restored;
+          final adopted = await _seedNative(restored);
+          if (!active) return null;
+          _persist(adopted);
+          return adopted;
         }
         previousDay = true;
       }
@@ -117,8 +187,11 @@ class DailySnackBasketController extends AsyncNotifier<DailySnackBasket?> {
       now(),
       resetId: resetId,
     );
-    if (basket != null) _persist(basket);
-    return basket;
+    if (basket == null) return null;
+    final adopted = await _seedNative(basket);
+    if (!active) return null;
+    _persist(adopted);
+    return adopted;
   }
 
   Future<DailySnackBasket?> _readWidgetBasket(
@@ -134,6 +207,7 @@ class DailySnackBasketController extends AsyncNotifier<DailySnackBasket?> {
           snapshot['language'] != language) {
         return null;
       }
+      if (_native) _nativeSnapshot = snapshot;
       return DailySnackBasket.fromJson(snapshot['basket'], language);
     } on Object {
       return null;
@@ -199,6 +273,11 @@ class DailySnackBasketController extends AsyncNotifier<DailySnackBasket?> {
       final marker = await ref.read(snackBasketResetRepositoryProvider).read();
       if (generation != _generation || marker.language != language) return;
       _unlimitedReplayEnabled = marker.unlimitedReplayEnabled;
+      if (_native) {
+        await _nativeCommand('permissions', {
+          'enabled': _unlimitedReplayEnabled,
+        });
+      }
       if (marker.resetId != null && marker.resetId != state.value?.resetId) {
         _pendingResetId = marker.resetId;
         await _applyPendingReset();
@@ -220,6 +299,14 @@ class DailySnackBasketController extends AsyncNotifier<DailySnackBasket?> {
   void setInteractionActive(bool active) {
     _interacting = active;
     if (!active) {
+      if (_native) {
+        unawaited(
+          _nativeCommand(
+            'close',
+          ).then((_) => _applyPendingReset()).catchError((Object _) {}),
+        );
+        return;
+      }
       unawaited(_applyPendingReset());
       unawaited(_restartCompletedBasket());
     }
@@ -233,7 +320,11 @@ class DailySnackBasketController extends AsyncNotifier<DailySnackBasket?> {
         basket.day != DailySnackBasket.dayOf(ref.read(snackClockProvider)())) {
       return;
     }
-    await _redraw(basket);
+    if (_native) {
+      await _nativeCommand('restart');
+    } else {
+      await _redraw(basket);
+    }
   }
 
   bool resetForTesting() {
@@ -244,7 +335,15 @@ class DailySnackBasketController extends AsyncNotifier<DailySnackBasket?> {
       ensureToday();
       return false;
     }
-    unawaited(_redraw(basket));
+    if (_native) {
+      unawaited(
+        _nativeCommand('reset', {
+          'reset_id': 'debug-${DateTime.now().microsecondsSinceEpoch}',
+        }),
+      );
+    } else {
+      unawaited(_redraw(basket));
+    }
     return true;
   }
 
@@ -255,7 +354,11 @@ class DailySnackBasketController extends AsyncNotifier<DailySnackBasket?> {
     if (basket == null) return;
     _pendingResetId = null;
     if (resetId == basket.resetId) return;
-    await _redraw(basket, resetId: resetId);
+    if (_native) {
+      await _nativeCommand('reset', {'reset_id': resetId});
+    } else {
+      await _redraw(basket, resetId: resetId);
+    }
   }
 
   Future<void> _redraw(DailySnackBasket previous, {String? resetId}) async {
@@ -283,7 +386,7 @@ class DailySnackBasketController extends AsyncNotifier<DailySnackBasket?> {
   }
 
   LanguageSnack? takeBite() {
-    if (state.isLoading) return null;
+    if (_native || state.isLoading) return null;
     final basket = state.value;
     if (basket == null ||
         basket.isFinished ||
@@ -319,7 +422,8 @@ class DailySnackBasketController extends AsyncNotifier<DailySnackBasket?> {
         // 진행은 메모리에서 유지하며 저장 실패를 학습 실패로 처리하지 않아요.
       }
       try {
-        if (widgetEnabled &&
+        if (widgetBridge is! AndroidSnackWidgetBridge &&
+            widgetEnabled &&
             ref.mounted &&
             ref.read(snackUserIdProvider) == userId &&
             ref.read(snackWidgetEnabledProvider)) {

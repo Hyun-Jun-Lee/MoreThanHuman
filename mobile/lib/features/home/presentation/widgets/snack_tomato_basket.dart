@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:curitalk/app/theme/tokens/tokens.dart';
@@ -18,7 +19,7 @@ class SnackTomatoBasket extends StatefulWidget {
   });
 
   final DailySnackBasket basket;
-  final LanguageSnack? Function() onBite;
+  final FutureOr<LanguageSnack?> Function() onBite;
   final ValueChanged<bool>? onInteractionChanged;
   final VoidCallback? onResetForTesting;
 
@@ -147,7 +148,8 @@ class _SnackTomatoBasketState extends State<SnackTomatoBasket>
         await _motion.forward(from: 0).orCancel;
       }
       if (!mounted) return;
-      final snack = widget.onBite();
+      final snack = await widget.onBite();
+      if (!mounted) return;
       if (snack == null) return;
       setState(
         () => _displayBites = consumed % DailySnackBasket.bitesPerTomato + 1,

@@ -6,7 +6,8 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import NoResultFound
 
 from domains.auth.models import AccountDeletionModel, ProfileModel
-from domains.billing.apple import AppleGateway, AppleVerificationError, PRODUCTS
+from domains.billing.apple import AppleGateway, AppleVerificationError
+from domains.billing.products import PRODUCTS
 from shared.billing_models import CreditLotModel, PurchaseDeliveryModel, PurchaseNotificationModel
 from shared.billing_tombstones import find_tombstone, keyring, remember
 from shared.credit_ledger import CreditLedger

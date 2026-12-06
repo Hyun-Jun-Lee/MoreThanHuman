@@ -1,3 +1,4 @@
+import 'package:curitalk/features/billing/store_purchase_service.dart';
 import 'package:curitalk/core/notifications/badge_choice_dialog.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:curitalk/app/theme/tokens/tokens.dart';
@@ -11,6 +12,7 @@ import 'package:curitalk/features/auth/auth.dart';
 import 'package:curitalk/features/profile/presentation/nickname_dialog.dart';
 import 'package:curitalk/features/language/language.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -129,7 +131,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           ),
                         ),
                       ),
-                      if (Theme.of(context).platform == TargetPlatform.iOS) ...[
+                      if (supportsStorePurchases) ...[
                         const SizedBox(height: AppSpacing.lg),
                         _ProfileSurface(
                           key: const ValueKey('profile-subscription-options'),
@@ -211,10 +213,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                       ],
                                     ),
                                   ),
-                                  Text(
-                                    copy.profileViewPlansLabel,
-                                    style: AppTypography.caption.copyWith(
-                                      fontWeight: FontWeight.w700,
+                                  Flexible(
+                                    child: Text(
+                                      copy.profileViewPlansLabel,
+                                      style: AppTypography.caption.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(width: AppSpacing.xxs),
@@ -475,7 +479,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     setState(() => isDeletingAccount = true);
     try {
       AppleIdentityTokens? appleTokens;
-      if (user.oauthProvider == 'apple') {
+      if (user.oauthProvider == 'apple' &&
+          !kIsWeb &&
+          defaultTargetPlatform == TargetPlatform.iOS) {
         try {
           appleTokens = await ref.read(appleIdentityServiceProvider).signIn();
         } on Object {
