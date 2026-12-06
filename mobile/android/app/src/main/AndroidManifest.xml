@@ -32,6 +32,13 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="true" />
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="tomatalk" android:host="app" android:pathPrefix="/widget" />
+            </intent-filter>
         </activity>
         <receiver android:name=".snackwidget.SnackWidgetReceiver" android:exported="false" android:label="tomatalk · 오늘의 토마토">
             <intent-filter>
@@ -42,6 +49,12 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/snack_widget_info" />
+        </receiver>
+        <receiver android:name=".conversationwidget.ConversationWidgetReceiver" android:exported="false" android:label="tomatalk · 대화 목록">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/conversation_widget_info" />
         </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

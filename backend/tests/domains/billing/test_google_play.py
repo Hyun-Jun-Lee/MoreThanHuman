@@ -1,4 +1,5 @@
 from dataclasses import replace
+from datetime import datetime
 from uuid import uuid4
 
 import pytest
@@ -12,7 +13,8 @@ from domains.grammar import models as grammar_models  # noqa: F401
 from domains.billing.google_play import PlayPurchase, PlayUnavailable, decode_purchase
 from domains.billing.google_service import GoogleBillingService
 from domains.billing.service import PurchaseOwnedByAnotherAccount
-from shared.billing_models import PurchaseDeliveryModel, GooglePurchaseModel
+from shared.billing_models import PurchaseDeliveryModel, GooglePurchaseModel, CreditLotModel
+from domains.billing.google_service import transaction_key
 from shared.credit_ledger import CreditLedger
 
 
@@ -220,3 +222,80 @@ def test_deletion_started_blocks_rtdn_before_profile_purge(setup):
         service.verify('token')
     assert gateway.consumes == 0
     assert db.query(PurchaseDeliveryModel).count() == 0
+
+
+@pytest.mark.parametrize('slots', [1, 3])
+def test_slot_bundle_is_delivered_once_and_repeat_purchase_grants_again(setup, slots):
+    db, user, gateway, service = setup
+    gateway.purchase = replace(gateway.purchase, product=f'com.morethanhuman.curitalk.slots.plus.{slots}')
+    gateway.fail_consume = True
+    first = service.verify('slot-one', user.id)
+    assert first['additional_slots'] == slots
+    assert first['paid_turns'] == slots * 10
+    gateway.fail_consume = False
+    assert service.verify('slot-one')['paid_turns'] == slots * 10
+    gateway.purchase = replace(gateway.purchase, consumed=False)
+    second = service.verify('slot-two', user.id)
+    assert second['additional_slots'] == slots * 2
+    assert second['paid_turns'] == slots * 20
+    assert db.query(CreditLotModel).filter_by(source='google').count() == 2
+
+
+@pytest.mark.parametrize('slots', [1, 3])
+def test_slot_refund_revokes_slots_and_unused_bundle_only(setup, slots):
+    db, user, gateway, service = setup
+    gateway.purchase = replace(gateway.purchase, product=f'com.morethanhuman.curitalk.slots.plus.{slots}')
+    service.verify('slot', user.id)
+    ledger = CreditLedger(db)
+    ledger.ensure_trial(user).revoked_at = datetime.utcnow()
+    ledger.reserve(user, 'used-bundle-credit')
+    ledger.commit(user.id, 'used-bundle-credit')
+    gateway.purchase = replace(gateway.purchase, product='com.morethanhuman.curitalk.turns.5', consumed=False)
+    service.verify('unrelated', user.id)
+    service.refund('slot')
+    service.refund('slot')
+    balance = ledger.balance(user)
+    assert balance['additional_slots'] == 0
+    assert balance['paid_turns'] == 5
+    lot = db.query(CreditLotModel).filter_by(source_key=transaction_key('slot')).one()
+    assert lot.revoked_at is not None
+    assert lot.quantity == slots * 10
+
+
+@pytest.mark.parametrize('slots', [1, 3])
+def test_refund_before_slot_delivery_never_grants_bundle(setup, slots):
+    db, user, gateway, service = setup
+    gateway.purchase = replace(gateway.purchase, product=f'com.morethanhuman.curitalk.slots.plus.{slots}')
+    service.refund('slot')
+    result = service.verify('slot', user.id)
+    assert result['additional_slots'] == 0
+    assert result['paid_turns'] == 0
+    assert db.query(CreditLotModel).filter_by(source='google').count() == 0
+
+
+def test_existing_slot_purchase_does_not_gain_retroactive_bundle(setup):
+    db, user, gateway, service = setup
+    gateway.purchase = replace(gateway.purchase, product='com.morethanhuman.curitalk.slots.plus.1')
+    db.add(PurchaseDeliveryModel(transaction_id=transaction_key('old-slot'), provider='google', user_id=user.id,
+        product_id=gateway.purchase.product, environment='Production', resource_kind='slots', quantity=1, status='granted'))
+    db.commit()
+    result = service.verify('old-slot', user.id)
+    assert result['additional_slots'] == 1
+    assert result['paid_turns'] == 0
+
+
+def test_slot_and_bundle_rollback_together_on_grant_failure(setup, monkeypatch):
+    db, user, gateway, service = setup
+    gateway.purchase = replace(gateway.purchase, product='com.morethanhuman.curitalk.slots.plus.1')
+    original = CreditLedger.grant_turns
+    def fail_after_grant(ledger, *args, **kwargs):
+        original(ledger, *args, **kwargs)
+        raise RuntimeError('grant failed')
+    with monkeypatch.context() as patch:
+        patch.setattr(CreditLedger, 'grant_turns', fail_after_grant)
+        with pytest.raises(RuntimeError, match='grant failed'):
+            service.verify('slot', user.id)
+    assert db.query(PurchaseDeliveryModel).count() == 0
+    assert db.query(CreditLotModel).count() == 0
+    assert gateway.consumes == 0
+    assert service.verify('slot', user.id)['paid_turns'] == 10

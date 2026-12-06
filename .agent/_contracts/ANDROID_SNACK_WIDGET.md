@@ -1,6 +1,6 @@
-# Android Snack Widget v1 — REVIEW
+# Android Snack Widget v1.1 — REVIEW
 
-> 2026-12-02 · Kotlin/Glance 1.1.1 · 최소 API 24 · 로컬 상태 테스트·APK 컴파일 검증, launcher 실검증 대기
+> 2026-12-06 · Kotlin/Glance 1.1.1 · 최소 API 24 · launcher 실검증 대기
 
 Android 앱과 여러 위젯은 `SnackWidgetStore`의 앱 전용 SharedPreferences 한 스냅샷을 공유해요. read·날짜 보정·명령·동기 commit 전체를 같은 프로세스 잠금으로 직렬화해요. Flutter secure storage는 복귀용 mirror이며 소비의 기준은 네이티브 응답이에요. iOS의 기존 read/write/clear 경로는 유지해요.
 
@@ -13,3 +13,5 @@ seed는 회원의 `user_id, language, basket, unlimited_replay_enabled`를 받�
 회원만 seed해요. 로그아웃·탈퇴·게스트 전환은 clear하고 계정/언어가 바뀐 작업의 늦은 응답은 앱에 적용하지 않아요. 위젯에는 인증 토큰·이메일·결제 자격 증명을 넣지 않아요. 백업과 기기 이전에서 앱 저장소를 제외해요.
 
 Glance는 크기에 맞춰 표현·의미·용법·예문·번역 전체를 페이지로 나눠요. 최소 250×180dp이며 글자 크기와 가용 너비·높이로 페이지를 계산해요. 크기 변경 시 페이지를 유효 범위로 보정해요. Pixel/Samsung 실제 launcher, 큰 글자, 절전, 두 위젯 동시 탭의 시각·상호작용 검증은 출시 조건이에요.
+
+2026-12-06 v1.1: 바구니·토마토 이미지를 고정 72dp에서 가용 너비·높이에 맞춘 최대 200dp로 확대해요. 버튼 영역 104dp를 남기며 본문 페이지·소비 규칙은 유지해요. [대화 목록 위젯](ANDROID_CONVERSATION_WIDGET.md)은 별도 provider·저장소로 제공해요.

@@ -1,6 +1,6 @@
 # 운영 가이드
 
-> 최종 갱신: 2026-12-05 · 배포·주간 생성·복구 절차
+> 최종 갱신: 2026-12-06 · Android parity v1.1 · iOS TestFlight·배포·주간 생성·복구 절차
 
 ## 계정 삭제 처리
 
@@ -393,3 +393,34 @@ GROUP BY role;
 Android 로그인은 Google과 게스트만 제공해요. Apple 로그인은 iOS 전용이며 Android용 Services ID·Apple 콜백·App Link 설정은 필요하지 않아요.
 
 2026-12-02 현재 업로드 키·운영 공개 설정·콘솔 설정이 제공되지 않았으므로 서명 AAB·내부 트랙 구매·실제 Google 로그인·Pixel/Samsung launcher 검증은 실행하지 않았어요. 로컬 코드·테스트 결과만 출시 완료로 해석하지 않아요.
+
+
+## Android 릴리스 빌드
+
+2026-12-02 v1: application ID는 `com.morethanhuman.curitalk`, 최소 SDK는 24예요. compile/target SDK와 NDK는 설치한 Flutter SDK의 기본값을 사용해요. 현재 로컬 Flutter 설정은 compile/target 36, NDK 28.2.13676358이며 빌드 결과와 함께 확인해야 해요. Gradle 9.1.0·AGP 9.0.1·Java 17을 사용해요.
+
+1. Android SDK/JDK를 준비하고 `flutter doctor -v`로 경로를 확인해요. SDK가 기본 위치에 없으면 `ANDROID_HOME`을 지정해요.
+2. `mobile/android/key.properties.example`을 `key.properties`로 복사하고 실제 업로드 키 경로·alias·비밀번호를 로컬에서 입력해요. 상대 `storeFile` 경로는 `mobile/android/` 기준이에요. 업로드 키와 Play App Signing 인증서는 별개이며 파일·비밀번호를 저장소에 넣지 않아요.
+3. 무시되는 `mobile/.env.android.prod.json`에 `API_BASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `GOOGLE_SERVER_CLIENT_ID`, `TERMS_OF_USE_URL`을 넣어요. API·Supabase·Android 약관은 HTTPS로 명시해요. `TERMS_OF_USE_URL`에 기본 Apple EULA를 사용할 수 없어요. 개인정보 주소는 실제 배포 주소를 확인하고 필요하면 `PRIVACY_POLICY_URL`·`PRIVACY_POLICY_URL_EN`도 지정해요.
+4. `mobile/`에서 아래 명령을 실행해요. 버전번호는 Play에 올린 이전 값보다 커야 해요.
+
+```bash
+bash scripts/build_android_bundle.sh 1.0.0 1 .env.android.prod.json
+```
+
+결과는 `mobile/build/app/outputs/bundle/release/app-release.aab`예요. 서명·필수 설정 누락은 Gradle에서 실패하며 debug 키로 대체하지 않아요. 이 스크립트는 업로드·공개 배포를 실행하지 않아요. macOS/Linux용 Bash 스크립트이며 Windows에서는 같은 Gradle 검증을 거치는 `flutter build appbundle --release --build-name=... --build-number=... --dart-define-from-file=...`를 사용해요.
+
+앱의 INTERNET·마이크 권한은 main manifest가 소유해요. HTTP는 debug에서만 허용하고 release/profile은 HTTPS만 사용해요. 백업과 기기 이전은 암호화 저장소·로컬 스낵 진행을 포함해 제외해요. 새 기기에서는 재로그인으로 서버 기록을 복구하며 일일 스낵 진행은 이전하지 않아요.
+
+출시 전에는 AAB 서명·merged manifest·실효 SDK·네이티브 라이브러리 호환, Play 내부 트랙 설치·Google 인증서 설정, 실제 약관 URL, Pixel/Samsung에서 아이콘·시작 화면·키보드·뒤로가기·권한·음성 중단을 확인해요. Play 결제·Glance 위젯 코드는 포함돼 있지만 외부 설정·실제 구매·Google 로그인·launcher 검증 전에는 공개 출시하지 않아요. [Flutter 배포 안내](https://docs.flutter.dev/deployment/android)와 [Android 백업 정책](https://developer.android.com/identity/data/autobackup)을 기준으로 재확인해요.
+
+
+
+### Android 통합 v1.1 — 2026-12-06
+
+새 Play 슬롯 +1/+3개 구매는 대화권 10/30회를 포함해요. 기존 지급에는 소급하지 않아요. 내부 테스트에서 최초 지급·동일 token 재검증·소비 실패 재시도·환불 후 미사용 동봉 대화권 회수를 확인해요. 앱 업데이트 전 서버 지급 로직을 먼저 배포해 상점 안내와 실제 지급을 맞춰요.
+
+대화 목록 위젯은 `tomatalk://app/widget`으로 앱을 열고 기존 스낵 위젯과 별도로 추가해요. Pixel/Samsung에서 로그인·언어 전환·읽음 표시·다중 위젯 페이지·cold/warm 진입을 검증해요. 앱 종료 중 위젯이 서버를 조회하지 않으므로 최신화는 다음 앱 실행·복귀 이후에 일어나요. 세부 계약은 [Android 대화 위젯](../.agent/_contracts/ANDROID_CONVERSATION_WIDGET.md)을 참고해요.
+
+
+2026-12-06 로컬 검증: `flutter analyze --no-pub` 오류 없음, `flutter test --no-pub` 536개 통과, `pytest -q` 584개 통과·11개 skip, Gradle `:app:testDebugUnitTest` 13개 통과와 `:app:assembleDebug` 성공, `flutter build ios --simulator --debug --no-pub` 성공을 확인했어요. Android SDK는 임시 `/tmp/tomatalk-android-sdk`(API 36·NDK 28.2.13676358), Java는 Homebrew OpenJDK 17을 사용했어요. 임시 SDK가 정리되면 다음 빌드 전에 재설치하거나 유지되는 SDK 경로로 변경해요. 실제 스토어 호출·운영 DB migration·서명 AAB 배포·launcher 실기기 검증은 이번 작업에서 실행하지 않았어요.

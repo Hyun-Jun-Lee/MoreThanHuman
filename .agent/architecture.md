@@ -1,6 +1,6 @@
 # 시스템 아키텍처
 
-> 프로젝트: MoreThanHuman (서비스명: tomatalk) · 최종 갱신: 2026-12-06 · iOS 위젯 v3.15 대화 목록·추천 시작 반영
+> 프로젝트: MoreThanHuman (서비스명: tomatalk) · 최종 갱신: 2026-12-06 · Android parity v1.1 · iOS 위젯 v3.15 대화 목록·추천 시작 반영
 
 ---
 
@@ -318,3 +318,10 @@ FastAPI lifespan에서 워커의 이벤트 루프별 AI용·Supabase 인증용 `
 `conversations.tts_accent`는 미국 기본값을 갖는 대화 설정이에요. 스트림 시작 입력에도 보존해 대화 생성 전 Roleplay 실패를 재시도할 수 있어요. TTS는 명시적 요청 쿼리 또는 대화에 저장된 억양으로 음성을 선택해요. Flutter는 영어 학습의 Topic Prep·Roleplay Setup·추천 확인창에서 공통 `AccentSelector`와 번들 국기 이미지를 사용해요.
 
 2026-12-05 위젯 v3.13: 큰 위젯의 바구니·토마토 이미지를 기존 150pt에서 최대 200pt로 확대해요. 가용 너비와 제목 여유 공간을 제외한 높이에 맞춰 축소해 제목과 이미지가 겹치지 않아요.
+
+
+## Android parity v1.1 — 2026-12-06
+
+Android 최소 API는 24예요. Google 로그인·게스트·공통 Flutter 대화 UI·Play 상점을 제공하고 Apple 로그인과 OS 아이콘 배지는 iOS 전용으로 유지해요. Play는 Apple과 같은 자원 원장에 provider를 구분해 지급하며 새 슬롯 구매의 대화권 10/30회도 같은 거래에서 지급해요. 암호화 소비 재시도 작업·RTDN·Voided Purchases로 복구해요. 앱 시작·복귀에는 양쪽 스토어의 구매 관리자를 실행해요.
+
+Android는 기존 [스낵 위젯](_contracts/ANDROID_SNACK_WIDGET.md)과 새 [대화 목록 위젯](_contracts/ANDROID_CONVERSATION_WIDGET.md)을 별도로 제공해요. 대화 목록·추천·읽음 점·페이지·앱 진입은 공통 Flutter 스냅샷과 Android 원자적 로컬 저장소로 연결해요. 스낵 이미지는 가용 영역에 맞춰 최대 200dp로 확대해요. 실제 Play·launcher 검증 전에는 공개 출시 완료로 취급하지 않아요.

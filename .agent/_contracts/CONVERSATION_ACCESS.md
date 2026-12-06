@@ -1,6 +1,6 @@
-# Conversation Access v3.2 — REVIEW
+# Conversation Access v3.3 — REVIEW
 
-> 문서 갱신: 2026-12-03 · 슬롯 1개당 대화권 10회 동봉
+> 문서 갱신: 2026-12-06 · Play 슬롯 구매 동봉·환불 동등성
 
 
 회원은 기본 대화창 슬롯 1개와 계정당 한 번 발급되는 체험 대화권 10회를 받아요. 게스트의 활성 대화 1개·누적 5회는 별도 원장이며 회원 전환 시 사용량을 합산하지 않아요. 관리자는 무제한이에요. 회원 제한 rollout은 `CONVERSATION_ACCESS_ENABLED=false`가 기본이며 게스트 제한은 항상 적용해요.
@@ -17,7 +17,7 @@
 | `com.morethanhuman.curitalk.turns.10` | CONSUMABLE | 대화권 10회 충전 |
 | `com.morethanhuman.curitalk.turns.20` | CONSUMABLE | 대화권 20회 충전 |
 
-슬롯 구매 동봉 v3.2 (2026-12-03): 새 구매 지급 시 슬롯 +1개 상품은 대화권 10회, 슬롯 +3개 상품은 대화권 30회를 같은 트랜잭션에서 함께 지급해요. 거래 재검증은 중복 지급하지 않으며 이미 지급된 과거 거래에는 소급 지급하지 않아요. 동봉 대화권은 해당 Apple 거래의 lot으로 기록하며 `paid_turns`에 포함해요.
+슬롯 구매 동봉 v3.2 (2026-12-03): 새 구매 지급 시 슬롯 +1개 상품은 대화권 10회, 슬롯 +3개 상품은 대화권 30회를 같은 트랜잭션에서 함께 지급해요. 거래 재검증은 중복 지급하지 않으며 이미 지급된 과거 거래에는 소급 지급하지 않아요. 동봉 대화권은 해당 Apple/Google 거래의 lot으로 기록하며 `paid_turns`에 포함해요.
 
 - `GET /api/billing/entitlement/`: `plan=member|guest|admin`, `status`, `slot_limit`, `additional_slots`, `remaining_turns`, `trial_turns`, `paid_turns`, `unlimited`, `is_admin`, `source`, `turn_scope=account`, `limit_action`를 반환해요. 회원의 기존 호환 필드 `turn_limit`, `expires_at`은 null이에요. 게스트는 `turn_limit=5`예요.
 - `GET /api/conversations/access/`: `enabled, can_create, used_slots, slot_limit, remaining_slots, locked_count, plan, turn_scope, remaining_turns, trial_turns, paid_turns, limit_action`을 반환해요. 회원의 `locked_count`는 0이에요.
@@ -38,3 +38,6 @@
 ### Play 공유 원장 v3.1 — 2026-12-02
 
 Android는 같은 다섯 소비성 상품을 Google Play로 구매해요. 서버가 발급한 계정 HMAC과 ProductPurchaseV2를 검증해 provider별 멱등 지급하며 consume은 DB 지급 후 서버가 실행해요. RTDN·소비 재시도·Voided Purchases가 미완료 거래와 환불을 복구해요. Apple/Play 잔액은 동일한 tomatalk 계정에서 함께 사용해요. 상세 요청·응답은 [DSL](../../docs/DSL.md#google-play-일회성-구매--v1-2026-12-02)을 기준으로 해요.
+
+
+2026-12-06 결제 v3.3: Google Play도 새 슬롯 +1/+3개 구매에 대화권 10/30회를 동봉해요. 소비 실패 재시도·중복 RTDN은 재지급하지 않고, 환불은 해당 Google 거래 lot 미사용분과 슬롯을 회수해요. 이미 지급된 거래에는 소급 지급하지 않아요.

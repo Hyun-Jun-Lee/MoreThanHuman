@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:curitalk/core/network/network.dart';
 import 'package:curitalk/core/widgets_sync/conversation_widget_sync.dart';
 import 'package:curitalk/core/widgets_sync/widget_launch_screen.dart';
 import 'package:curitalk/features/auth/auth.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -27,6 +27,7 @@ Future<void> flush() async {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late _Adapter adapter;
   late _Bridge bridge;
   late ProviderContainer container;
@@ -53,6 +54,18 @@ void main() {
     sync.dispose();
     container.dispose();
   });
+
+  for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+    test('$platform registers member widget sync automatically', () async {
+      debugDefaultTargetPlatformOverride = platform;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      container.read(conversationWidgetSyncProvider);
+      await flush();
+      expect(bridge.scopes, ['user-a|ko|en']);
+      expect(bridge.snapshots, isNotEmpty);
+      expect(bridge.snapshots.last['scope'], 'user-a|ko|en');
+    });
+  }
 
   test('shares conversations without fetching recommendations', () async {
     sync.accountChanged(member);

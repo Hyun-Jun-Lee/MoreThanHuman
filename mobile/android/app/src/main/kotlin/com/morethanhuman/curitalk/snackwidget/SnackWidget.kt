@@ -73,7 +73,8 @@ class SnackWidget : GlanceAppWidget() {
                 val bitmap = androidx.compose.runtime.remember(resource) {
                     BitmapFactory.decodeResource(context.resources, resource, BitmapFactory.Options().apply { inSampleSize = 2 })
                 }
-                Image(ImageProvider(bitmap), contentDescription = if (ko) "오늘의 토마토" else "Daily tomato", modifier = GlanceModifier.size(72.dp))
+                val imageSize = minOf(200f, size.width.value - 32f, size.height.value - 104f).coerceAtLeast(48f)
+                Image(ImageProvider(bitmap), contentDescription = if (ko) "오늘의 토마토" else "Daily tomato", modifier = GlanceModifier.size(imageSize.dp))
                 Spacer(GlanceModifier.height(8.dp))
                 if (consumed == 12) {
                     Text(if (ko) "오늘도 잘했어요!" else "Well done today!", style = textStyle)

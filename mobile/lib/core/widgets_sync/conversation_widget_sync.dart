@@ -124,7 +124,11 @@ class ConversationWidgetSync {
 final conversationWidgetSyncProvider = Provider<ConversationWidgetSync>((ref) {
   final sync = ConversationWidgetSync(ref);
   ref.onDispose(sync.dispose);
-  if (defaultTargetPlatform != TargetPlatform.iOS) return sync;
+  if (kIsWeb ||
+      (defaultTargetPlatform != TargetPlatform.iOS &&
+          defaultTargetPlatform != TargetPlatform.android)) {
+    return sync;
+  }
   ref.listen(authControllerProvider, (_, next) {
     if (!next.isLoading && !next.hasError) sync.accountChanged(next.value);
   }, fireImmediately: true);

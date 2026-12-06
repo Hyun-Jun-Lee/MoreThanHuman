@@ -93,8 +93,9 @@ class GoogleBillingService:
                     resource_kind=kind, quantity=quantity, status='revoked' if revoked else 'granted')
                 self.db.add(record)
                 self.db.flush()
-                if not revoked and kind == 'turns':
-                    CreditLedger(self.db).grant_turns(profile, quantity, source='google', source_key=key)
+                if not revoked:
+                    turns = quantity * 10 if kind == 'slots' else quantity
+                    CreditLedger(self.db).grant_turns(profile, turns, source='google', source_key=key)
             if revoked:
                 self._revoke(profile, record)
             if record.status == 'granted':

@@ -1,4 +1,4 @@
-"""Play 구매와 인증된 Pub/Sub 알림 API예요."""
+"""Play 구매 v3.3: 슬롯 동봉 대화권과 인증된 Pub/Sub 알림 API예요."""
 import base64
 import hashlib
 import json

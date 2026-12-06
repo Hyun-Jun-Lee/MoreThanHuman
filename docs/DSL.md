@@ -1,6 +1,6 @@
 # tomatalk Backend DSL
 
-> 최종 갱신: 2026-12-05 · 범위: FastAPI 백엔드 API + Flutter 모바일 연동
+> 최종 갱신: 2026-12-06 · 범위: FastAPI 백엔드 API + Flutter 모바일 연동
 
 사용자 클라이언트는 `mobile/`의 Flutter 기반 모바일 앱으로 개발해요. 이 문서는 모바일 앱이 연동할 백엔드 도메인, 데이터 모델, API 계약을 정의해요.
 
@@ -611,7 +611,7 @@ NDJSON 각 줄에는 `event`, 0부터 증가하는 `seq`, `turn_id`, `attempt_id
 
 홈은 발행된 주제가 있으면 최근 대화 로딩 상태와 저장된 대화 수에 관계없이 추천 주제를 보여줘요. 이전 주의 발행 주제도 보관되지 않았다면 시작할 수 있어요. 탭 시 검색·사실 확인·Topic Prep은 실행하지 않아요. 준비 방향이 있는 주제는 저장된 9개 질문 중 하나를 무작위로 첫 AI 메시지에 사용해요. 같은 시작 요청 ID의 재시도는 같은 메시지를 반환하고, 준비 방향이 없는 기존 주제는 저장된 `first_question`을 사용해요.
 
-### 대화창 슬롯과 소비성 대화권 v3.2 (2026-12-03)
+### 대화창 슬롯과 소비성 대화권 v3.3 (2026-12-06)
 
 회원은 기본 대화창 슬롯 1개와 계정당 한 번 발급되는 체험 대화권 10회를 받아요. 게스트의 활성 대화 1개·누적 5회는 별도 원장이며 회원 전환 시 사용량을 합산하지 않아요. 관리자는 무제한이에요. 회원 제한 rollout은 `CONVERSATION_ACCESS_ENABLED=false`가 기본이며 게스트 제한은 항상 적용해요.
 
@@ -627,7 +627,7 @@ NDJSON 각 줄에는 `event`, 0부터 증가하는 `seq`, `turn_id`, `attempt_id
 | `com.morethanhuman.curitalk.turns.10` | CONSUMABLE | 대화권 10회 충전 |
 | `com.morethanhuman.curitalk.turns.20` | CONSUMABLE | 대화권 20회 충전 |
 
-슬롯 구매 동봉 v3.2 (2026-12-03): 새 구매 지급 시 슬롯 +1개 상품은 대화권 10회, 슬롯 +3개 상품은 대화권 30회를 같은 트랜잭션에서 함께 지급해요. 거래 재검증은 중복 지급하지 않으며 이미 지급된 과거 거래에는 소급 지급하지 않아요. 동봉 대화권은 해당 Apple 거래의 lot으로 기록하며 `paid_turns`에 포함해요.
+슬롯 구매 동봉 v3.2 (2026-12-03): 새 구매 지급 시 슬롯 +1개 상품은 대화권 10회, 슬롯 +3개 상품은 대화권 30회를 같은 트랜잭션에서 함께 지급해요. 거래 재검증은 중복 지급하지 않으며 이미 지급된 과거 거래에는 소급 지급하지 않아요. 동봉 대화권은 해당 Apple/Google 거래의 lot으로 기록하며 `paid_turns`에 포함해요.
 
 - `GET /api/billing/entitlement/`: `plan=member|guest|admin`, `status`, `slot_limit`, `additional_slots`, `remaining_turns`, `trial_turns`, `paid_turns`, `unlimited`, `is_admin`, `source`, `turn_scope=account`, `limit_action`를 반환해요. 회원의 기존 호환 필드 `turn_limit`, `expires_at`은 null이에요. 게스트는 `turn_limit=5`예요.
 - `GET /api/conversations/access/`: `enabled, can_create, used_slots, slot_limit, remaining_slots, locked_count, plan, turn_scope, remaining_turns, trial_turns, paid_turns, limit_action`을 반환해요. 회원의 `locked_count`는 0이에요.
@@ -1027,3 +1027,6 @@ module LLM {
 - `purchase_deliveries.provider=google`, 거래 키 `google:SHA256(token)`, 대화권 lot `source=google`을 사용해 Apple 지급과 분리해요. profile 잠금에서 지급과 암호화 소비 작업을 함께 commit한 뒤 Google consume을 실행해요. 앱은 Play consume·acknowledge를 실행하지 않아요.
 - 시작·복귀·로그인 후 미소비 구매를 재조회해 원래 회원에게 검증해요. 서버 소비 실패 시 지급을 반복하지 않으며 영속 작업과 RTDN·Voided Purchases 재조정으로 복구해요. 환불은 해당 거래의 남은 슬롯·대화권을 회수하고 먼저 도착한 환불도 재지급을 막아요.
 - 삭제는 계정 매핑·지급 기록을 제거하고 HMAC tombstone을 남겨요. 소비 미완료 작업은 사용자 ID를 분리하고 처리에 필요한 암호화 토큰만 일시 보존해요. 소비·환불 완료 후 토큰을 지워요.
+
+
+2026-12-06 결제 v3.3: Google Play도 새 슬롯 +1/+3개 구매에 대화권 10/30회를 동봉해요. 소비 실패 재시도·중복 RTDN은 재지급하지 않고, 환불은 해당 Google 거래 lot 미사용분과 슬롯을 회수해요. 이미 지급된 거래에는 소급 지급하지 않아요.

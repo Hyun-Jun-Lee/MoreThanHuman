@@ -23,6 +23,30 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+    testWidgets('$platform starts billing and retries purchases on resume', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = platform;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final billing = _CountingBillingController();
+      await tester.pumpWidget(
+        _appScope(
+          tokenStorage: _MemoryTokenStorage(),
+          onboardingStorage: _MemoryOnboardingStorage(false),
+          authRepository: _FakeAuthRepository(),
+          billingController: () => billing,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(billing.buildCount, 1);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(billing.retryCount, 1);
+        debugDefaultTargetPlatformOverride = null;
+    });
+  }
   for (final failInitialization in [false, true]) {
     testWidgets(
       'onboarding retries ${failInitialization ? 'guest initialization' : 'consent storage'} before completing',
@@ -759,6 +783,7 @@ ProviderScope _appScope({
   _FakeGoogleIdentityService googleIdentityService =
       const _FakeGoogleIdentityService(),
   AppleIdentityService appleIdentityService = const _FakeAppleIdentityService(),
+  BillingController Function()? billingController,
 }) {
   final auth = supabaseAuth ?? _FakeSupabaseAuthService();
   auth.onAnonymousSignIn = () => authRepository.user = _guest;
@@ -769,7 +794,9 @@ ProviderScope _appScope({
   return ProviderScope(
     overrides: [
       snackWidgetBridgeProvider.overrideWithValue(NoSnackWidgetBridge()),
-      billingControllerProvider.overrideWith(NoBillingController.new),
+      billingControllerProvider.overrideWith(
+        billingController ?? NoBillingController.new,
+      ),
       tokenStorageProvider.overrideWithValue(tokenStorage),
       installationIdServiceProvider.overrideWithValue(
         InstallationIdService(tokenStorage, generateId: () => _deviceId),
@@ -798,6 +825,21 @@ ProviderScope _appScope({
     ],
     child: const CuritalkApp(),
   );
+}
+
+class _CountingBillingController extends NoBillingController {
+  int buildCount = 0;
+  int retryCount = 0;
+  @override
+  BillingUiState build() {
+    buildCount++;
+    return super.build();
+  }
+
+  @override
+  Future<void> retryPendingPurchases() async {
+    retryCount++;
+  }
 }
 
 class _FakeAppleIdentityService implements AppleIdentityService {

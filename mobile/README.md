@@ -1,6 +1,6 @@
 # tomatalk Mobile
 
-> 문서 갱신: 2026-11-25 · 일회성 상품명·서버 잔액 조회·이용약관 설정 반영
+> 문서 갱신: 2026-12-06 · Android parity v1.1 · Play 동봉 지급·대화 위젯·릴리스 빌드
 
 관심사 기반 AI 다국어 회화 앱 tomatalk의 Flutter iOS·Android 클라이언트예요.
 
@@ -326,3 +326,25 @@ flutter run --dart-define-from-file=.env.local.json
 ```
 
 2026-12-05 위젯 v3.13: 큰 위젯의 바구니·토마토 이미지를 기존 150pt에서 최대 200pt로 확대해요. 가용 너비와 제목 여유 공간을 제외한 높이에 맞춰 축소해 제목과 이미지가 겹치지 않아요.
+
+
+### Android 빌드 기반
+
+2026-12-02: Android 앱 아이콘·시작 화면에 tomatalk 리소스를 적용했어요. 앱 데이터의 클라우드 백업·기기 이전은 제외하고, 로컬 HTTP는 debug에서만 허용해요. 녹음 중 앱을 벗어나면 업로드 없이 취소하고 복귀 후 다시 녹음하도록 안내해요.
+
+릴리스는 `android/key.properties`의 업로드 키가 있어야 빌드돼요. `android/key.properties.example`을 참고하고 실제 파일·키는 커밋하지 않아요. `API_BASE_URL`, `SUPABASE_URL`, Android용 `TERMS_OF_USE_URL`의 HTTPS 주소와 `SUPABASE_PUBLISHABLE_KEY`, `GOOGLE_SERVER_CLIENT_ID`를 공개 설정 파일에 명시해야 해요. Apple EULA로 Android 릴리스를 만들 수 없어요.
+
+```bash
+# mobile/ 디렉터리에서 실행해요.
+bash scripts/build_android_bundle.sh 1.0.0 1 .env.android.prod.json
+```
+
+서명·외부 설정·실기기 확인은 [Android 출시 운영 절차](../docs/OPERATIONS.md#android-릴리스-빌드)를 따라요. Play 결제·Glance 위젯 코드를 포함하며 실제 콘솔·launcher 검증은 남아 있어요.
+
+
+
+### Android 홈 위젯 v1.1 — 2026-12-06
+
+홈 화면의 위젯 갤러리에서 **tomatalk · 대화 목록**과 **tomatalk · 오늘의 토마토**를 각각 추가할 수 있어요. 대화 목록은 회원의 최근 대화 3개씩·미확인 점·추천 시작을 제공하고 앱 복귀·목록 갱신 때 동기화해요. 스낵은 기존 소비·페이지 읽기를 유지하며 이미지가 최대 200dp로 커져요. 구현 경계와 실기기 확인은 [대화 위젯 계약](../.agent/_contracts/ANDROID_CONVERSATION_WIDGET.md)과 [스낵 위젯 계약](../.agent/_contracts/ANDROID_SNACK_WIDGET.md)을 참고해요.
+
+Android/iOS 공통 UI와 Play 슬롯 동봉 대화권(슬롯 +1/+3개에 10/30회), 앱 복귀 구매 재처리를 통합했어요. 실제 Play 구매·서명 AAB·launcher 검증은 별도 출시 단계예요.
