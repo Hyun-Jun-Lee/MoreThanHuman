@@ -85,6 +85,8 @@ class GrammarRepository:
             start_date = datetime.utcnow() - timedelta(days=days)
             query = query.filter(GrammarFeedbackModel.created_at >= start_date)
 
+        query = query.filter(GrammarFeedbackModel.status != "uninterpretable")
+
         # 전체 메시지 수
         total_messages = query.count()
 

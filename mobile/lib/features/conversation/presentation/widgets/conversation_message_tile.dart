@@ -165,10 +165,7 @@ class _AssistantAudioSlotState extends ConsumerState<_AssistantAudioSlot> {
         _phase == _AssistantAudioPhase.playing;
     final AppCopy copy = AppCopy.of(context);
     return Padding(
-      padding: const EdgeInsets.only(
-        top: AppSpacing.xxs,
-        left: AppSpacing.xs,
-      ),
+      padding: const EdgeInsets.only(top: AppSpacing.xxs, left: AppSpacing.xs),
       child: Tooltip(
         message: isBusy ? copy.stopAudioResponseLabel : copy.audioReplayLabel,
         child: IconButton(
@@ -329,6 +326,11 @@ class _CompletedGrammarFeedback extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (feedback.status == 'uninterpretable') {
+      return _FeedbackStatusText(
+        label: AppCopy.of(context).grammarUninterpretableLabel,
+      );
+    }
     if (!feedback.hasErrors) {
       return const NaturalFeedbackBadge();
     }

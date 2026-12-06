@@ -3,6 +3,7 @@ Grammar 도메인 Pydantic 스키마 정의
 """
 from datetime import datetime, timezone
 from uuid import UUID
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -23,6 +24,7 @@ class GrammarFeedback(BaseModel):
     original_text: str
     corrected_text: str
     has_errors: bool
+    status: Literal["natural", "corrected", "uninterpretable"] = "natural"
     errors: list[GrammarError]
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
@@ -34,6 +36,7 @@ class GrammarAnalysis(BaseModel):
     """문법 분석 결과 (간소화)"""
 
     has_errors: bool
+    status: Literal["natural", "corrected", "uninterpretable"] = "natural"
     errors: list[GrammarError]
     corrected_sentence: str
 

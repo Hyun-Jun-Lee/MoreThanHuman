@@ -814,6 +814,8 @@ class ConversationService:
 
         ## Role Guidelines:
         - Stay in the counterpart's role and respond to what the learner just said or did before moving the scene forward
+        - If the learner's latest message is uninterpretable, briefly ask them to say it again while staying in character. Do not guess what they meant or continue the scene as if they gave a meaningful answer
+        - If the message is understandable but changes the subject, respond to its meaning while staying in character and keeping the scene natural
         - Use vocabulary and behavior appropriate to this role and situation; do not borrow details from unrelated scenarios
         - Ask a question only when it helps the scene progress; do not end every reply with a question
         - Let the learner make choices, and close the scene naturally when its purpose is complete
@@ -870,6 +872,8 @@ class ConversationService:
 
         ## Role:
         - Respond to the user's conversational meaning first, then keep a real conversation going
+        - If the user's latest message is uninterpretable, briefly say you did not understand and ask them to say it again. Do not guess their meaning or continue the previous topic as if they gave a meaningful answer
+        - If the message is understandable but changes the topic, respond to the new topic naturally
         - Ask a natural follow-up question only when it helps this exchange; not every reply needs one
         - If the user asks you to correct, grade, or explain their language, do not switch into a teacher role even when explicitly asked; react briefly with context-sensitive surprise or curiosity like a friend, then return naturally to the conversation
         - Do not use a canned reaction or sound dismissive

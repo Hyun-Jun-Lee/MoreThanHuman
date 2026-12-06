@@ -228,6 +228,13 @@ class AppCopy {
   String get conversationTurnLimitReached => isKorean
       ? '남은 대화권이 없어요. 대화권을 충전하면 계속할 수 있고, 이전 대화는 그대로 볼 수 있어요.'
       : 'No conversation credits remain. Add credits to continue. Your conversation history stays available.';
+  String get conversationCreditsEmptyTitle =>
+      isKorean ? '대화권을 모두 사용했어요' : 'No conversation credits left';
+  String get conversationCreditsEmptyDescription => isKorean
+      ? '이전 대화는 계속 볼 수 있어요. 이어서 대화하려면 충전해 주세요.'
+      : 'You can still read past conversations. Add credits to continue chatting.';
+  String get conversationCreditsRechargeAction =>
+      isKorean ? '대화권 충전하기' : 'Add conversation credits';
   String get guestTurnLimitReached => isKorean
       ? '게스트 체험 대화권 5회를 모두 사용했어요. 로그인하면 대화를 보존하고 회원 체험 대화권 10회를 계정당 한 번 받아요. 게스트 사용량은 회원 체험에서 차감하지 않아요.'
       : 'You have used all 5 guest trial credits. Sign in to keep your conversations and receive 10 member trial credits once per account. Guest usage does not reduce that trial.';
@@ -264,6 +271,9 @@ class AppCopy {
       : 'Send your first reply to begin practicing.';
   String get grammarCheckingLabel =>
       isKorean ? '문법을 확인하는 중...' : 'Grammar: checking...';
+  String get grammarUninterpretableLabel => isKorean
+      ? '입력 내용을 이해하지 못해 문법을 확인할 수 없어요.'
+      : 'I could not understand the input, so I could not check its grammar.';
   String get grammarDelayedLabel => isKorean
       ? '문법 피드백이 평소보다 오래 걸리고 있어요.'
       : 'Grammar feedback is taking longer than usual.';

@@ -5,6 +5,7 @@ class GrammarFeedback {
     required this.originalText,
     required this.correctedText,
     required this.hasErrors,
+    this.status,
     required this.errors,
     required this.createdAt,
   });
@@ -19,6 +20,7 @@ class GrammarFeedback {
     final Object? originalText = json['original_text'];
     final Object? correctedText = json['corrected_text'];
     final Object? hasErrors = json['has_errors'];
+    final Object? status = json['status'];
     final Object? errors = json['errors'];
     final DateTime? createdAt = DateTime.tryParse('${json['created_at']}');
     if (id is! String ||
@@ -39,6 +41,7 @@ class GrammarFeedback {
       originalText: originalText,
       correctedText: correctedText,
       hasErrors: hasErrors,
+      status: status is String ? status : null,
       errors: errors.map(GrammarError.fromJson).toList(growable: false),
       createdAt: createdAt,
     );
@@ -49,6 +52,7 @@ class GrammarFeedback {
   final String originalText;
   final String correctedText;
   final bool hasErrors;
+  final String? status;
   final List<GrammarError> errors;
   final DateTime createdAt;
 

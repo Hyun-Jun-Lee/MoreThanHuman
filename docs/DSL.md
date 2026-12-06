@@ -709,6 +709,7 @@ module Grammar {
     original_text: String
     corrected_text: String
     has_errors: Boolean
+    status: "natural" | "corrected" | "uninterpretable"
     errors: List<GrammarError>
     created_at: DateTime
   }
@@ -730,6 +731,8 @@ module Grammar {
 ```
 
 `GET /api/grammar/message/{id}/`는 현재 사용자 소유 대화에 속한 message만 조회해요. `200`은 완료된 `GrammarFeedback`, `404`는 피드백 생성 전 pending·없는 message·타 사용자 message를 의미해요. 타 사용자 message도 `404`로 숨겨 ID 존재 여부를 노출하지 않아요. 인증 헤더가 없으면 현재 `HTTPBearer` 동작에 따라 `403`, 유효하지 않은 token은 `401`로 처리해요.
+
+문법 피드백 `status`는 자연스러운 입력 `natural`, 실제 교정 `corrected`, 뜻을 알 수 없어 교정할 수 없는 입력 `uninterpretable`을 구분해요. 마지막 상태는 `has_errors=false`, 빈 교정문·오류 목록으로 저장하고 앱은 문법 평가 대신 재입력 안내를 표시해요. 문법 통계에서는 이 입력을 제외해요. 기존 행은 `has_errors` 값으로 상태를 채워요.
 
 독립 검사 요청 `POST /api/grammar/check/`는 `{"text":"I want go home."}` 형태예요. 통계 조회의 선택 query `time_range`는 `7d`, `30d`, `90d`, `all` 등의 기간을 사용해요.
 

@@ -72,6 +72,7 @@ class GrammarService:
             original_text=text,
             corrected_text=analysis.corrected_sentence,
             has_errors=analysis.has_errors,
+            status=analysis.status,
             errors=analysis.errors,
         )
 
@@ -92,6 +93,7 @@ class GrammarService:
             original_text=feedback.original_text,
             corrected_text=feedback.corrected_text,
             has_errors=feedback.has_errors,
+            status=feedback.status,
             errors=[error.model_dump() for error in feedback.errors],
         )
 
@@ -187,10 +189,20 @@ Context (previous AI message): "{previous_ai_message}"
 IMPORTANT: Consider the conversation context when analyzing.
 """
 
+        interpretation_rule = """First determine whether the user's own words have an interpretable meaning.
+Random keystrokes or unreadable text with no recoverable meaning are uninterpretable.
+For such input return status "uninterpretable", has_errors false, corrected_sentence "", and errors [].
+Do not invent an answer from the previous AI message or topic. A meaningful topic change is not a grammar error.
+Use context only to understand genuine ellipsis, never to replace what the user said.
+For interpretable input return status "corrected" only for actual language errors, otherwise "natural".
+"""
+
         if language_context.target_language == LanguageCode.KOREAN:
             return f"""Analyze the following Korean response for grammar and naturalness issues.
 {context_part}
 User's response: "{text}"
+
+{interpretation_rule}
 
 CRITICAL CORRECTION RULES:
 1. The corrected sentence must stay in Korean and preserve the user's intent.
@@ -210,6 +222,7 @@ CRITICAL CORRECTION RULES:
 Respond in JSON format:
 {{
   "has_errors": true/false,
+  "status": "natural"/"corrected"/"uninterpretable",
   "corrected_sentence": "fully corrected, natural Korean sentence",
   "errors": [
     {{
@@ -235,18 +248,12 @@ NATURAL CONVERSATIONAL RESPONSES (Do NOT mark as errors):
 MUST CHECK FOR THESE ERRORS:
 {correction_priorities}
 
-2. Contextual Appropriateness:
-   - Tense consistency: If AI asks about past, user should use past tense, not future/present
-   - Question-answer match: "Where" questions need location answers
-   - Formality level: Match the conversation style (formal vs casual)
-
-3. Examples of contextual errors:
-   - AI: "What did you do yesterday?" → User: "I will go shopping" ❌ (should be "I went shopping")
-   - AI: "Where did you go?" → User: "I enjoyed it" ❌ (doesn't answer the location question)
 User's response: "{text}"
 
+{interpretation_rule}
+
 CRITICAL CORRECTION RULES:
-1. The corrected sentence MUST make logical sense and be grammatically complete
+1. Correct only interpretable input while preserving the user's expressed meaning; natural short answers need no correction
 2. If a word seems out of place or makes no sense, consider it might be:
    - A speech recognition substitution (e.g., "know" might be "now")
    - Should be removed entirely
@@ -271,6 +278,7 @@ CRITICAL CORRECTION RULES:
 Respond in JSON format:
 {{
   "has_errors": true/false,
+  "status": "natural"/"corrected"/"uninterpretable",
   "corrected_sentence": "fully corrected, meaningful sentence",
   "errors": [
     {{
@@ -288,6 +296,8 @@ Keep explanations concise and helpful."""
 {context_part}
 User's response: "{text}"
 
+{interpretation_rule}
+
 CRITICAL CORRECTION RULES:
 1. The corrected sentence must stay in {target_name} and preserve the user's intent.
 2. Check target-language issues:
@@ -297,6 +307,7 @@ CRITICAL CORRECTION RULES:
 Respond in JSON format:
 {{
   "has_errors": true/false,
+  "status": "natural"/"corrected"/"uninterpretable",
   "corrected_sentence": "fully corrected, natural {target_name} sentence",
   "errors": [
     {{
@@ -329,7 +340,14 @@ Keep explanations concise and helpful."""
 
             data = json.loads(response)
 
+            status = data.get("status")
+            if status not in ("natural", "corrected", "uninterpretable"):
+                status = "corrected" if data.get("has_errors", False) else "natural"
+            if status == "uninterpretable":
+                return GrammarAnalysis(status=status, has_errors=False, errors=[], corrected_sentence="")
+            status = "corrected" if data.get("has_errors", False) else "natural"
             return GrammarAnalysis(
+                status=status,
                 has_errors=data.get("has_errors", False),
                 errors=[error for error in data.get("errors", [])],
                 corrected_sentence=data.get("corrected_sentence", ""),

@@ -217,29 +217,74 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
           ),
           AppBottomActionBar(
             backgroundColor: AppPalette.blockLimeSoft,
-            child: ChatComposer(
-              controller: _composerController,
-              enabled:
-                  conversation.hasValue &&
-                  conversation.value?.isLoadingOlder != true &&
-                  conversation.value?.failedTurnId == null &&
-                  conversation.value?.pendingTurnId == null &&
-                  conversation.value?.pendingRequestId == null &&
-                  startPreview?.isActive != true &&
-                  !turnLimitReached,
-              isSending: isSending,
-              isRecording: _voiceInput.phase == _VoiceInputPhase.recording,
-              isVoiceBusy: _voiceInput.isBusy,
-              recordingElapsedText:
-                  _voiceInput.phase == _VoiceInputPhase.recording
-                  ? _formatElapsed(_voiceInput.elapsed)
-                  : null,
-              voiceStatusLabel: _voiceInput.statusLabel(copy),
-              onSend: _sendMessage,
-              onVoiceInput: _toggleVoiceInput,
-              onCancelVoiceInput: _voiceInput.isRecordingActive
-                  ? _cancelVoiceInput
-                  : null,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (turnLimitReached &&
+                    access?.limitAction == 'buy_turns' &&
+                    access?.locked != true &&
+                    conversation.hasValue) ...[
+                  AppColorBlockCard(
+                    color: AppPalette.blockCream,
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          copy.conversationCreditsEmptyTitle,
+                          style: AppTypography.bodySm.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          copy.conversationCreditsEmptyDescription,
+                          style: AppTypography.bodySm,
+                        ),
+                        if (supportsStorePurchases) ...[
+                          const SizedBox(height: AppSpacing.md),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton(
+                              onPressed: () => context.push(
+                                '${AppRoute.paywall}?purpose=buy_turns',
+                              ),
+                              child: Text(
+                                copy.conversationCreditsRechargeAction,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                ],
+                ChatComposer(
+                  controller: _composerController,
+                  enabled:
+                      conversation.hasValue &&
+                      conversation.value?.isLoadingOlder != true &&
+                      conversation.value?.failedTurnId == null &&
+                      conversation.value?.pendingTurnId == null &&
+                      conversation.value?.pendingRequestId == null &&
+                      startPreview?.isActive != true &&
+                      !turnLimitReached,
+                  isSending: isSending,
+                  isRecording: _voiceInput.phase == _VoiceInputPhase.recording,
+                  isVoiceBusy: _voiceInput.isBusy,
+                  recordingElapsedText:
+                      _voiceInput.phase == _VoiceInputPhase.recording
+                      ? _formatElapsed(_voiceInput.elapsed)
+                      : null,
+                  voiceStatusLabel: _voiceInput.statusLabel(copy),
+                  onSend: _sendMessage,
+                  onVoiceInput: _toggleVoiceInput,
+                  onCancelVoiceInput: _voiceInput.isRecordingActive
+                      ? _cancelVoiceInput
+                      : null,
+                ),
+              ],
             ),
           ),
         ],
@@ -637,7 +682,11 @@ class _ConversationMessageListState
         const TypingIndicator(),
         const SizedBox(height: AppSpacing.md),
       ],
-      if (state.failedMessage != null || state.failureReason != null)
+      if ((state.failedMessage != null || state.failureReason != null) &&
+          !(widget.turnLimitReached &&
+              widget.limitAction == 'buy_turns' &&
+              state.failureReason ==
+                  ConversationSendFailureReason.turnLimitReached))
         _SendFailureCard(
           reason:
               state.failureReason ??
@@ -660,6 +709,7 @@ class _ConversationMessageListState
                 },
         ),
       if (widget.turnLimitReached &&
+          (widget.locked || widget.limitAction == 'login') &&
           state.failureReason !=
               ConversationSendFailureReason.turnLimitReached &&
           state.failureReason !=

@@ -6,9 +6,11 @@ import 'package:curitalk/core/storage/token_storage.dart';
 import 'package:curitalk/app/router/app_router.dart';
 import 'package:curitalk/app/theme/app_theme.dart';
 import 'package:curitalk/features/conversation/conversation.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 
 void main() {
@@ -374,35 +376,65 @@ void main() {
     },
   );
 
-  testWidgets('15 used turns keep messages readable and disable the composer', (
-    WidgetTester tester,
-  ) async {
-    final repository = _FakeConversationRepository();
-    final router = _router();
-    addTearDown(router.dispose);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          conversationRepositoryProvider.overrideWithValue(repository),
-          conversationTurnAccessProvider('conversation-id').overrideWith(
-            (ref) async => const ConversationTurnAccess(
-              enabled: true,
-              userTurns: 15,
-              turnLimit: 15,
-              canSend: false,
+  testWidgets(
+    'used credits keep messages readable and show a fixed recharge action',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final repository = _FakeConversationRepository();
+      final router = _router();
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            conversationRepositoryProvider.overrideWithValue(repository),
+            conversationTurnAccessProvider('conversation-id').overrideWith(
+              (ref) async => const ConversationTurnAccess(
+                enabled: true,
+                userTurns: 15,
+                turnLimit: 15,
+                canSend: false,
+              ),
             ),
+          ],
+          child: MaterialApp.router(
+            theme: AppTheme.light,
+            locale: const Locale('ko'),
+            localizationsDelegates: const [
+              GlobalMaterialLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('ko'), Locale('en')],
+            routerConfig: router,
           ),
-        ],
-        child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
-      ),
-    );
-    await tester.pumpAndSettle();
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Hello!'), findsOneWidget);
-    expect(find.textContaining('No conversation credits'), findsOneWidget);
-    expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
-    expect(repository.sentTextTurns, isEmpty);
-  });
+      expect(find.text('Hello!'), findsOneWidget);
+      expect(find.text('대화권을 모두 사용했어요'), findsOneWidget);
+      expect(
+        find.text('이전 대화는 계속 볼 수 있어요. 이어서 대화하려면 충전해 주세요.'),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(FilledButton, '대화권 충전하기'), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.text('대화권을 모두 사용했어요'),
+          matching: find.byType(ListView),
+        ),
+        findsNothing,
+      );
+      expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+      expect(repository.sentTextTurns, isEmpty);
+      debugDefaultTargetPlatformOverride = null;
+    },
+  );
 
   testWidgets(
     'reentering a long conversation shows newest message without restoring old scroll',

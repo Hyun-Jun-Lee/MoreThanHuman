@@ -19,6 +19,7 @@ class GrammarFeedbackModel(Base):
     original_text = Column(Text, nullable=False)
     corrected_text = Column(Text, nullable=False)
     has_errors = Column(Boolean, default=False, nullable=False)
+    status = Column(String(20), nullable=False, default="natural")
     errors = Column(JSON, default=list, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 

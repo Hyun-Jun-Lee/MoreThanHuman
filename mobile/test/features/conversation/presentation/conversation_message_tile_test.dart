@@ -8,6 +8,33 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('uninterpretable input shows no natural grammar badge', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        ConversationMessage(
+          id: 'message-id',
+          conversationId: 'conversation-id',
+          role: ConversationMessageRole.user,
+          content: 'ㅁㅇㄴㄹ',
+          createdAt: DateTime.utc(2026, 7, 2),
+          grammarFeedback: GrammarFeedback(
+            id: 'feedback-id',
+            messageId: 'message-id',
+            originalText: 'ㅁㅇㄴㄹ',
+            correctedText: '',
+            hasErrors: false,
+            status: 'uninterpretable',
+            errors: const <GrammarError>[],
+            createdAt: DateTime.utc(2026, 7, 2),
+          ),
+        ),
+      ),
+    );
+    expect(find.textContaining('could not check its grammar'), findsOneWidget);
+    expect(find.byType(NaturalFeedbackBadge), findsNothing);
+  });
   testWidgets('reopened assistant message offers replay and stop', (
     WidgetTester tester,
   ) async {
@@ -204,14 +231,8 @@ void main() {
     );
     final Rect audioIconRect = tester.getRect(audioIconFinder);
     final Rect bubbleRect = tester.getRect(bubbleFinder);
-    expect(
-      audioIconRect.left,
-      closeTo(bubbleRect.left + AppSpacing.xs, 0.1),
-    );
-    expect(
-      audioIconRect.top,
-      closeTo(bubbleRect.bottom + AppSpacing.xxs, 0.1),
-    );
+    expect(audioIconRect.left, closeTo(bubbleRect.left + AppSpacing.xs, 0.1));
+    expect(audioIconRect.top, closeTo(bubbleRect.bottom + AppSpacing.xxs, 0.1));
 
     await tester.tap(find.byTooltip('Replay response'));
     await tester.pump();

@@ -72,3 +72,20 @@ def test_korean_grammar_prompt_can_use_chinese_feedback_language():
     assert "Explain issues in Chinese" in prompt
     assert '"corrected_sentence"' in prompt
     assert '"errors"' in prompt
+
+
+def test_uninterpretable_input_has_no_invented_correction():
+    service = GrammarService(FakeGrammarRepository())
+    prompt = service.build_grammar_prompt("ㅁㅇㄴㄹ", "Do you prefer to relax?")
+    assert 'return status "uninterpretable"' in prompt
+    assert "Do not invent an answer" in prompt
+    assert "A meaningful topic change is not a grammar error" in prompt
+
+    result = service.parse_grammar_response(
+        '{"status":"uninterpretable","has_errors":true,'
+        '"corrected_sentence":"I prefer to relax.","errors":[]}'
+    )
+    assert result.status == "uninterpretable"
+    assert result.has_errors is False
+    assert result.corrected_sentence == ""
+    assert result.errors == []

@@ -104,6 +104,9 @@ def test_free_chat_prompt_prioritizes_natural_conversation_over_unsolicited_teac
     assert "not as a checklist to cover in each reply" in prompt
     assert "Do not force a grammar point or expression" in prompt
     assert "not every reply needs one" in prompt
+    assert "If the user's latest message is uninterpretable" in prompt
+    assert "ask them to say it again" in prompt
+    assert "If the message is understandable but changes the topic" in prompt
     assert "answer directly before considering a follow-up question" in prompt
     assert "maximum 2 sentences" in prompt
     assert "Teach practical English expressions" not in prompt
@@ -193,6 +196,9 @@ def test_roleplay_prompt_uses_selected_english_scenario_only():
     prompt = service.build_roleplay_prompt("a hotel front desk staff member")
 
     assert "hotel front desk staff member" in prompt
+    assert "If the learner's latest message is uninterpretable" in prompt
+    assert "ask them to say it again while staying in character" in prompt
+    assert "If the message is understandable but changes the subject" in prompt
     assert "Meeting Participant" not in prompt
     assert "English Teacher" not in prompt
     assert "Always communicate in English" in prompt
