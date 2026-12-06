@@ -65,6 +65,33 @@ class RunnerTests: XCTestCase {
     XCTAssertNil(ConversationWidgetStore.scope)
   }
 
+  func testConversationWidgetUnreadBadgeUpdatesAndLegacySnapshot() throws {
+    defer { ConversationWidgetStore.activate(nil) }
+    let scope = "widget-badge-test|ko|en"
+    ConversationWidgetStore.activate(scope)
+    func raw(_ unread: Bool?) throws -> String {
+      let items: [[String: Any]] = (0..<4).map { index in
+        var item: [String: Any] = [
+          "id": String(format: "550e8400-e29b-41d4-a716-%012d", index), "title": "대화"]
+        if let unread { item["hasUnreadReply"] = index == 3 && unread }
+        return item
+      }
+      let payload: [String: Any] = ["scope": scope, "locale": "ko", "loaded": true,
+        "updatedAt": "v1", "conversations": items, "topicsLoaded": false]
+      return String(data: try JSONSerialization.data(withJSONObject: payload), encoding: .utf8)!
+    }
+    XCTAssertTrue(ConversationWidgetStore.saveRaw(try raw(nil)))
+    XCTAssertNil(ConversationWidgetStore.read()?.conversations.first?.hasUnreadReply)
+    XCTAssertTrue(ConversationWidgetStore.movePage(scope: scope, revision: "v1", fromPage: 0, direction: 1))
+    for unread in [true, false, true] {
+      XCTAssertTrue(ConversationWidgetStore.saveRaw(try raw(unread)))
+      let snapshot = try XCTUnwrap(ConversationWidgetStore.read())
+      XCTAssertEqual(snapshot.currentPage, 1)
+      XCTAssertEqual(snapshot.visibleConversations.first?.hasUnreadReply, unread)
+      XCTAssertEqual(snapshot.conversations.first?.hasUnreadReply, false)
+    }
+  }
+
   func testConversationWidgetPreservesTopicOnlyWhenRefreshFails() throws {
     defer { ConversationWidgetStore.activate(nil) }
     ConversationWidgetStore.activate("widget-topic-test|ko|en")
@@ -292,13 +319,46 @@ class RunnerTests: XCTestCase {
           let originalHeight = original.reduce(CGFloat(0)) { $0 + $1.spacing + $1.height(width: max(300, width)) }
           let originalScale = min(1, width / max(300, width), 230 / originalHeight)
           let fitted = longSnack.fittedLayout(width: width, height: 230)
-          XCTAssertGreaterThan(fitted.scale, originalScale)
-          XCTAssertLessThanOrEqual(fitted.width * fitted.scale, width + 0.01)
-          XCTAssertLessThanOrEqual(fitted.height * fitted.scale, 230.01)
+          XCTAssertGreaterThan(fitted.fontScale, originalScale)
+          XCTAssertEqual(fitted.width, width)
+          XCTAssertLessThanOrEqual(fitted.height, 230.01)
           XCTAssertEqual(fitted.rows.flatMap(\.blocks).map { $0.text.string },
                          original.flatMap(\.blocks).map { $0.text.string })
         }
       }
+      // 여섯 유형 모두 긴 본문에서도 가로폭·전체 텍스트·강조를 보존해요.
+      var lengthy = snack
+      let detail = String(repeating: "어색한 분위기에서 자연스럽게 대화를 시작하는 표현이에요. ", count: 4)
+      if lengthy.payload.items != nil {
+        for index in lengthy.payload.items!.indices {
+          lengthy.payload.items![index].meaning = detail
+          lengthy.payload.items![index].exampleTranslation = detail
+        }
+      } else {
+        lengthy.payload.meaning = detail
+        lengthy.payload.exampleTranslation = detail
+        lengthy.payload.usage = detail
+      }
+      for width: CGFloat in [250, 280, 320] {
+        let original = lengthy.styledRows(width: width).flatMap(\.blocks).flatMap(\.parts)
+        let fitted = lengthy.fittedLayout(width: width, height: 230)
+        let parts = fitted.rows.flatMap(\.blocks).flatMap(\.parts)
+        XCTAssertEqual(fitted.width, width, kind)
+        XCTAssertLessThanOrEqual(fitted.height, 230.01, kind)
+        XCTAssertLessThan(fitted.fontScale, 1, kind)
+        XCTAssertEqual(parts.map { $0.text.string }, original.map { $0.text.string }, kind)
+        for (before, after) in zip(original, parts) {
+          before.text.enumerateAttribute(.font, in: NSRange(location: 0, length: before.text.length)) { value, range, _ in
+            let oldFont = value as! UIFont
+            let newFont = after.text.attribute(.font, at: range.location, effectiveRange: nil) as! UIFont
+            XCTAssertEqual(newFont.pointSize, oldFont.pointSize * fitted.fontScale, accuracy: 0.001)
+            XCTAssertEqual(newFont.fontDescriptor.symbolicTraits, oldFont.fontDescriptor.symbolicTraits)
+          }
+        }
+      }
+      let roomy = snack.fittedLayout(width: 320, height: 2000)
+      XCTAssertEqual(roomy.fontScale, 1)
+      XCTAssertEqual(roomy.rows.first?.blocks.first?.padding, 16)
       if kind == "regional_variant" {
         XCTAssertEqual(rows.first?.blocks.first?.text.string, "감자튀김")
         XCTAssertEqual(rows[1].blocks.count, 2)

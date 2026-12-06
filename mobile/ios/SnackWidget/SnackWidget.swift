@@ -172,7 +172,6 @@ struct SnackWidgetView: View {
       let rows = layout.rows
       let contentWidth = layout.width
       let naturalHeight = layout.height
-      let scale = layout.scale
       VStack(alignment: .leading, spacing: 8) {
         HStack {
           Text(typeLabel(snack.contentType, language: snack.explanationLanguage))
@@ -213,8 +212,6 @@ struct SnackWidgetView: View {
           }
         }
         .frame(width: contentWidth, height: naturalHeight, alignment: .topLeading)
-        .scaleEffect(scale, anchor: .topLeading)
-        .frame(width: contentWidth * scale, height: naturalHeight * scale, alignment: .topLeading)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       }
       .padding(padding)
@@ -361,11 +358,18 @@ struct ConversationWidgetView: View {
                     .accessibilityHidden(true)
                 }
                 Spacer(minLength: 8)
+                if conversation.hasUnreadReply == true {
+                  Circle()
+                    .fill(Color(red: 0xBA / 255, green: 0x1A / 255, blue: 0x1A / 255))
+                    .frame(width: 10, height: 10)
+                    .accessibilityHidden(true)
+                }
               }
               .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
               .contentShape(Rectangle())
               .accessibilityElement(children: .ignore)
-              .accessibilityLabel(conversation.title)
+              .accessibilityLabel(conversation.title + (conversation.hasUnreadReply == true
+                ? (ko ? ", 읽지 않은 AI 답장" : ", Unread AI reply") : ""))
             }
           }
           if snapshot.visibleConversations.count < 3 {

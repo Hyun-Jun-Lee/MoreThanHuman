@@ -139,31 +139,47 @@ func snackFont(_ size: CGFloat, bold: Bool = false) -> UIFont {
 }
 
 extension SnackWidgetContent {
-  // 긴 말투·연어 표현은 여백을 먼저 줄이고 줄바꿈 너비를 조절해 과도한 축소를 피합니다.
+  // 본문 너비는 유지하고, 여백을 먼저 줄인 뒤 글자를 줄여 다시 줄바꿈해요.
   func fittedLayout(width: CGFloat, height: CGFloat) -> SnackStyledLayout {
-    let compact = ["register_contrast", "collocation"].contains(contentType)
-    let baseWidth = max(300, width)
-    var best: SnackStyledLayout?
-    let steps = compact ? 24 : 0
-    for step in 0...steps {
-      let candidateWidth = baseWidth + CGFloat(step) * 16
-      var rows = styledRows(width: candidateWidth)
-      if compact {
-        rows = rows.map { row in
-          SnackStyledRow(blocks: row.blocks.map { block in
-            SnackStyledBlock(parts: block.parts.map {
-              SnackStyledPart(text: $0.text, spacing: $0.spacing * 0.6)
-            }, isCard: block.isCard, padding: 10)
-          }, spacing: row.spacing * 0.6)
-        }
+    let contentWidth = max(1, width)
+    let availableHeight = max(1, height)
+    let original = styledRows(width: contentWidth)
+    func layout(fontScale: CGFloat, spacingScale: CGFloat) -> SnackStyledLayout {
+      let rows = original.map { row in
+        SnackStyledRow(blocks: row.blocks.map { block in
+          SnackStyledBlock(parts: block.parts.map { part in
+            let text = NSMutableAttributedString(attributedString: part.text)
+            part.text.enumerateAttribute(.font, in: NSRange(location: 0, length: part.text.length)) { value, range, _ in
+              if let font = value as? UIFont {
+                text.addAttribute(.font, value: font.withSize(font.pointSize * fontScale), range: range)
+              }
+            }
+            return SnackStyledPart(text: text, spacing: part.spacing * spacingScale * fontScale)
+          }, isCard: block.isCard, padding: block.padding * spacingScale * fontScale)
+        }, spacing: row.spacing * spacingScale * fontScale)
       }
-      let naturalHeight = rows.reduce(CGFloat(0)) { $0 + $1.spacing + $1.height(width: candidateWidth) }
-      let scale = min(1, width / candidateWidth, height / max(1, naturalHeight))
-      if best == nil || scale > best!.scale {
-        best = SnackStyledLayout(rows: rows, width: candidateWidth, height: naturalHeight, scale: scale)
+      let measuredHeight = rows.reduce(CGFloat(0)) { $0 + $1.spacing + $1.height(width: contentWidth) }
+      return SnackStyledLayout(rows: rows, width: contentWidth, height: measuredHeight, fontScale: fontScale)
+    }
+    for spacingScale: CGFloat in [1, 0.8, 0.6] {
+      let candidate = layout(fontScale: 1, spacingScale: spacingScale)
+      if candidate.height <= availableHeight { return candidate }
+    }
+    // 페이지 분할 없이 전체 내용을 보존하면서 들어갈 수 있는 가장 큰 서체를 찾아요.
+    var lower: CGFloat = 0.01
+    var upper: CGFloat = 1
+    var best = layout(fontScale: lower, spacingScale: 0.6)
+    for _ in 0..<12 {
+      let scale = (lower + upper) / 2
+      let candidate = layout(fontScale: scale, spacingScale: 0.6)
+      if candidate.height <= availableHeight {
+        best = candidate
+        lower = scale
+      } else {
+        upper = scale
       }
     }
-    return best!
+    return best
   }
 
   func styledRows(width: CGFloat) -> [SnackStyledRow] {
@@ -240,7 +256,7 @@ struct SnackStyledLayout {
   let rows: [SnackStyledRow]
   let width: CGFloat
   let height: CGFloat
-  let scale: CGFloat
+  let fontScale: CGFloat
 }
 
 struct SnackWidgetBasket: Codable {
@@ -487,6 +503,7 @@ struct ConversationWidgetSnapshot: Codable {
   struct Conversation: Codable {
     let id: String
     let title: String
+    var hasUnreadReply: Bool? = nil
   }
   struct Topic: Codable { let id: String; let text: String }
   let scope: String

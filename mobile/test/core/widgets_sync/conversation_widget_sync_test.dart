@@ -60,9 +60,45 @@ void main() {
     expect(adapter.paths, ['conversations/']);
     expect(bridge.scopes, ['user-a|ko|en']);
     expect(bridge.snapshots.single['conversations'], [
-      {'id': id, 'title': 'My topic'},
+      {'id': id, 'title': 'My topic', 'hasUnreadReply': false},
     ]);
   });
+  test('shares unread replies and clears them after reading', () async {
+    adapter.unread = true;
+    sync.accountChanged(member);
+    await flush();
+    expect(
+      (bridge.snapshots.last['conversations'] as List).single['hasUnreadReply'],
+      true,
+    );
+    adapter.unread = false;
+    sync.refresh();
+    await flush();
+    expect(
+      (bridge.snapshots.last['conversations'] as List).single['hasUnreadReply'],
+      false,
+    );
+    adapter.unread = true;
+    sync.refresh();
+    await flush();
+    expect(
+      (bridge.snapshots.last['conversations'] as List).single['hasUnreadReply'],
+      true,
+    );
+  });
+
+  test('locked conversations hide the badge like home', () async {
+    adapter.unread = true;
+    adapter.locked = true;
+    sync.accountChanged(member);
+    await flush();
+    expect(
+      (bridge.snapshots.single['conversations'] as List)
+          .single['hasUnreadReply'],
+      false,
+    );
+  });
+
   test('confirmed empty list includes a recommended topic', () async {
     adapter.empty = true;
     sync.accountChanged(member);
@@ -187,6 +223,8 @@ class _Bridge extends ConversationWidgetBridge {
 class _Adapter implements HttpClientAdapter {
   bool empty = false, fail = false, failTopics = false;
   bool multiplePages = false, failSecondPage = false;
+  bool? unread;
+  bool locked = false;
   Completer<void>? pending;
   final paths = <String>[];
   @override
@@ -235,6 +273,8 @@ class _Adapter implements HttpClientAdapter {
                               ? id
                               : '${id.substring(0, id.length - 1)}1',
                           'title': 'My topic',
+                          if (unread != null) 'has_unread_reply': unread,
+                          'locked': locked,
                           'conversation_type': 'FREE_CHAT',
                           'message_count': 1,
                           'status': 'ACTIVE',
