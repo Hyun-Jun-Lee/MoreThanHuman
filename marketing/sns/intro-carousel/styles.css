@@ -1,0 +1,39 @@
+@font-face{font-family:Freesentation;src:url('assets/Freesentation-4Regular.ttf') format('truetype');font-weight:400;font-display:block}
+@font-face{font-family:Freesentation;src:url('assets/Freesentation-5Medium.ttf') format('truetype');font-weight:500;font-display:block}
+@font-face{font-family:Freesentation;src:url('assets/Freesentation-7Bold.ttf') format('truetype');font-weight:700;font-display:block}
+:root{--ink:#000;--muted:#4b5563;--lime:#d9f99d;--cream:#f6f4eb;--lilac:#e8e4f4}
+*{box-sizing:border-box}body{margin:0;background:#e5e7eb;color:var(--ink);font-family:Freesentation,sans-serif;-webkit-font-smoothing:antialiased}main{display:flex;flex-wrap:wrap;gap:40px;padding:40px;justify-content:center}.slide{position:relative;flex:none;width:1080px;height:1350px;overflow:hidden;background:#fff;padding:60px 80px 0}.slide[hidden]{display:none}.single main{display:block;padding:0}.single{background:white}header{height:68px;display:flex;align-items:center;justify-content:space-between}.wordmark{width:252px;height:82px;object-fit:contain}.edition{font-size:24px;font-weight:500;color:var(--muted)}h1,h2,p{margin:0}h1{font-size:82px;line-height:1.12;font-weight:700;letter-spacing:-2.4px}.cover-copy{margin-top:88px}.cover-copy p{margin-top:33px;font-size:36px;line-height:1.42;color:var(--muted);letter-spacing:-.4px}.topic-art{position:absolute;top:593px;left:80px;width:920px;height:580px}.topic-card{position:absolute;width:340px;height:284px;border-radius:40px;padding:30px 34px;display:flex;flex-direction:column;gap:19px}.topic-card>span:nth-child(2){font-size:58px;line-height:1.06;font-weight:700;letter-spacing:-1px}.topic-kicker{font-size:23px;color:#383b35}.topic-arrow{position:absolute;right:28px;bottom:22px;font-size:43px;font-weight:400}.drama{left:2px;top:20px;background:var(--lilac);transform:rotate(-7deg)}.exercise{left:431px;top:80px;background:var(--lime);transform:rotate(7deg)}.weekend{left:199px;top:274px;background:var(--cream);transform:rotate(-3deg);width:360px}.tomato{position:absolute;left:655px;top:339px;width:206px;height:206px;object-fit:contain;transform:rotate(15deg)}.tiny-note{position:absolute;left:635px;top:550px;font-size:25px;color:var(--muted)}footer{position:absolute;bottom:58px;left:80px;right:80px;display:flex;justify-content:space-between;align-items:center;border-top:1px solid #e5e7eb;padding-top:24px}.series{font-size:19px;font-weight:500;letter-spacing:1.8px}.pagination{display:flex;gap:12px;align-items:center;font-size:26px}.pagination>span{color:#6b7280}.pagination .next{margin-left:19px;color:#000;font-size:34px}.prep-copy{margin-top:80px}.prep-copy h1{font-size:80px}.prep-copy>p{margin-top:28px;font-size:35px;color:var(--muted)}@media print{body{background:white}main{display:block;padding:0}.slide{break-after:page;margin:0}@page{size:1080px 1350px;margin:0}}
+
+/* 원본 캡처의 픽셀은 유지하고 CSS 프레임으로 필요한 영역만 보여줘요. */
+.capture-copy, .prep-copy { margin-top: 66px; }
+.capture-copy h1, .prep-copy h1 { font-size: 80px; }
+.capture-copy p, .prep-copy > p { font-size: 35px; line-height: 1.4; color: var(--muted); margin-top: 28px; }
+.capture-label { display: flex; align-items: center; gap: 13px; font-size: 28px; font-weight: 700; }
+.step { display: grid; place-items: center; width: 33px; height: 33px; border-radius: 50%; background: var(--lime); font-size: 23px; font-weight: 700; }
+.translation-note { margin-left: auto; font-size: 24px; font-weight: 400; color: var(--muted); }
+.source-crop { position: relative; overflow: hidden; width: 920px; }
+.source-crop img { position: absolute; display: block; max-width: none; height: auto; width: 1045px; left: -62px; }
+.input-feature { margin-top: 64px; }
+.input-crop { height: 386px; margin-top: 22px; }
+.input-crop img { top: -1029px; }
+.input-action-label { margin-top: 40px; }
+.action-crop { height: 148px; margin-top: 22px; }
+.action-crop img { top: -2052px; }
+.capture-bottom { margin-top: 38px; color: var(--muted); font-size: 28px; }
+.actual-prep { margin-top: 26px; }
+.preparation .prep-copy { margin-top: 42px; }
+.directions-crop { height: 245px; margin-top: 18px; }
+.directions-crop img { top: -491px; }
+.question-crop-label { margin-top: 22px; }
+.first-question-crop { height: 390px; margin-top: 18px; }
+.first-question-crop img { top: -994px; }
+.chat-feature { margin-top: 22px; }
+.conversation-excerpts { background: #e5f5d3; border-radius: 36px; overflow: hidden; padding: 12px 0; }
+.user-crop { height: 200px; }
+.user-crop img, .reply-crop img { width: 920px; left: 0; }
+.user-crop img { top: -646px; }
+.reply-crop { height: 285px; margin-top: 10px; }
+.reply-crop img { top: -986px; }
+.feedback-label { margin-top: 28px; }
+.correction-crop { margin-top: 18px; height: 132px; border-radius: 32px; background: #dbeafe; }
+.correction-crop img { top: -575px; }
