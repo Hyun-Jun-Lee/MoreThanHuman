@@ -1,0 +1,73 @@
+@font-face { font-family: Freesentation; src: url('assets/Freesentation-4Regular.ttf'); font-weight: 400; font-display: block; }
+@font-face { font-family: Freesentation; src: url('assets/Freesentation-5Medium.ttf'); font-weight: 500; font-display: block; }
+@font-face { font-family: Freesentation; src: url('assets/Freesentation-7Bold.ttf'); font-weight: 700; font-display: block; }
+:root { --cream: #f6f4eb; --lime: #e5f5d3; --lilac: #e8e4f4; --muted: #4b5563; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #e5e7eb; color: #000; font-family: Freesentation, sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: flex; flex-wrap: wrap; justify-content: center; gap: 40px; padding: 40px; }
+.slide { position: relative; flex: none; width: 1080px; height: 1350px; padding: 60px 80px 0; background: #fff; overflow: hidden; }
+.slide[hidden] { display: none; }
+.single main { display: block; padding: 0; }
+.single { background: #fff; }
+.icon-library { position: absolute; width: 0; height: 0; overflow: hidden; }
+svg { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+header { height: 68px; display: flex; align-items: center; justify-content: space-between; }
+header img { width: 252px; height: 82px; object-fit: contain; }
+header span { font-size: 24px; color: var(--muted); font-weight: 500; }
+h1, h2, p { margin: 0; }
+h1 { font-size: 80px; font-weight: 700; line-height: 1.13; letter-spacing: -2.3px; }
+.copy { margin-top: 64px; }
+.copy > p, .cover-copy > p { margin-top: 28px; font-size: 35px; line-height: 1.4; color: var(--muted); }
+footer { position: absolute; bottom: 58px; left: 80px; right: 80px; border-top: 1px solid #e5e7eb; padding-top: 24px; display: flex; align-items: center; justify-content: space-between; }
+footer > span:first-child { font-size: 19px; font-weight: 500; letter-spacing: 1.8px; }
+footer > span:last-child { font-size: 26px; color: #6b7280; }
+footer b { color: #000; margin-right: 8px; }
+footer i { font-style: normal; color: #000; font-size: 34px; margin-left: 28px; }
+.cream { background: var(--cream); }
+.lilac { background: var(--lilac); }
+.lime { background: var(--lime); }
+.tag { display: inline-block; font-size: 22px; font-weight: 700; padding: 11px 20px; background: #000; color: #fff; border-radius: 99px; letter-spacing: 1px; }
+.cover-copy { margin-top: 75px; }
+.cover h1 { margin-top: 28px; font-size: 79px; line-height: 1.23; letter-spacing: -2.8px; }
+.marked { background: linear-gradient(transparent 59%, #e8e4f4 59%, #e8e4f4 92%, transparent 92%); }
+.coffee-scene { position: relative; margin-top: 60px; height: 480px; background: var(--cream); border-radius: 40px; padding: 44px; }
+.eyebrow { font-size: 25px; color: var(--muted); }
+.scene-caption h2 { margin-top: 20px; font-size: 47px; line-height: 1.22; letter-spacing: -.8px; }
+.big-cup { position: absolute; right: 48px; top: 75px; width: 185px; height: 185px; stroke-width: 2; }
+.receipt { position: absolute; left: 44px; top: 237px; font-size: 23px; line-height: 1.45; padding-left: 16px; border-left: 2px solid #000; color: var(--muted); }
+.receipt b { color: #000; }
+.scene-note { position: absolute; left: 44px; right: 44px; bottom: 36px; padding-top: 25px; border-top: 1px solid #d1d5db; font-size: 30px; font-weight: 700; display: flex; justify-content: space-between; }
+.situation-list { margin-top: 54px; display: grid; gap: 22px; }
+.situation { height: 210px; border-radius: 34px; display: flex; align-items: center; padding: 32px; gap: 23px; }
+.situation .number { font-size: 24px; align-self: flex-start; padding-top: 9px; }
+.situation h2 { font-size: 45px; letter-spacing: -.7px; }
+.situation p { font-size: 29px; margin-top: 15px; color: var(--muted); }
+.situation svg { width: 72px; height: 72px; margin-left: auto; flex-shrink: 0; }
+.section-label { display: flex; gap: 12px; align-items: center; font-size: 28px; font-weight: 700; }
+.step { display: grid; place-items: center; width: 33px; height: 33px; border-radius: 50%; background: #d9f99d; font-size: 23px; }
+.crop { position: relative; overflow: hidden; }
+.crop img { display: block; position: absolute; max-width: none; height: auto; }
+.setup-feature { margin-top: 28px; }
+.setup-crop { margin-top: 22px; width: 920px; height: 420px; }
+.setup-crop img { width: 1045px; left: -62px; top: -1055px; }
+.start-label { margin-top: 24px; }
+.start-crop { width: 920px; height: 138px; margin-top: 18px; }
+.start-crop img { width: 1045px; left: -62px; top: -2013px; }
+.source-note { margin-top: 20px; font-size: 23px; color: var(--muted); }
+.chat-capture { width: 920px; height: 620px; margin-top: 30px; border-radius: 36px; background: var(--lime); }
+.chat-capture img { width: 920px; left: 0; top: -930px; }
+.custom-examples { display: grid; gap: 16px; margin-top: 20px; }
+.custom-card { padding: 22px 28px; border-radius: 32px; }
+.custom-card h2 { display: flex; align-items: center; gap: 18px; font-size: 36px; letter-spacing: -.5px; }
+.custom-card h2 svg { width: 42px; height: 42px; flex-shrink: 0; }
+.custom-crop { width: 864px; height: 234px; margin-top: 22px; border-radius: 26px; }
+.custom-crop img { width: 982px; left: -59px; top: -1151px; }
+.closing-lines { margin-top: 58px; display: flex; flex-direction: column; gap: 17px; align-items: flex-start; }
+.closing-lines span { font-size: 44px; font-weight: 700; padding: 20px 30px; border-radius: 24px; }
+.closing-lines span:nth-child(2) { margin-left: 170px; }
+.closing-lines span:nth-child(3) { margin-left: 330px; }
+.closing-brand { display: flex; align-items: center; justify-content: space-between; margin-top: 64px; }
+.closing-brand img { width: 400px; height: 135px; object-fit: contain; }
+.closing-brand span { font-size: 24px; letter-spacing: 2px; font-weight: 500; }
+.cta { display: flex; justify-content: space-between; align-items: center; margin-top: 22px; border-radius: 99px; background: #000; color: #fff; padding: 29px 38px; font-size: 36px; font-weight: 700; }
+@media print { body { background: white; } main { display: block; padding: 0; } .slide { break-after: page; } @page { size: 1080px 1350px; margin: 0; } }
