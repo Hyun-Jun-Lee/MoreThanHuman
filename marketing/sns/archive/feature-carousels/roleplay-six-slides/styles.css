@@ -1,3 +1,9 @@
+@font-face {
+  font-family: 'EF Jejudoldam';
+  src: url('../../../origin_asset/EF_jejudoldam(OTF).otf') format('opentype');
+  font-weight: 400;
+  font-display: block;
+}
 @font-face { font-family: Freesentation; src: url('assets/Freesentation-4Regular.ttf'); font-weight: 400; font-display: block; }
 @font-face { font-family: Freesentation; src: url('assets/Freesentation-5Medium.ttf'); font-weight: 500; font-display: block; }
 @font-face { font-family: Freesentation; src: url('assets/Freesentation-7Bold.ttf'); font-weight: 700; font-display: block; }
@@ -71,3 +77,5 @@ footer i { font-style: normal; color: #000; font-size: 34px; margin-left: 28px; 
 .closing-brand span { font-size: 24px; letter-spacing: 2px; font-weight: 500; }
 .cta { display: flex; justify-content: space-between; align-items: center; margin-top: 22px; border-radius: 99px; background: #000; color: #fff; padding: 29px 38px; font-size: 36px; font-weight: 700; }
 @media print { body { background: white; } main { display: block; padding: 0; } .slide { break-after: page; } @page { size: 1080px 1350px; margin: 0; } }
+
+h1 { font-family: 'EF Jejudoldam', Freesentation, sans-serif; font-synthesis: none; }

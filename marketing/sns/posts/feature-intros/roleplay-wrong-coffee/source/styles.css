@@ -1,3 +1,9 @@
+@font-face {
+  font-family: 'EF Jejudoldam';
+  src: url('../../../../origin_asset/EF_jejudoldam(OTF).otf') format('opentype');
+  font-weight: 400;
+  font-display: block;
+}
 @font-face { font-family: Freesentation; src: url('../../../../archive/feature-carousels/roleplay-six-slides/assets/Freesentation-4Regular.ttf'); font-weight: 400; font-display: block; }
 @font-face { font-family: Freesentation; src: url('../../../../archive/feature-carousels/roleplay-six-slides/assets/Freesentation-5Medium.ttf'); font-weight: 500; font-display: block; }
 @font-face { font-family: Freesentation; src: url('../../../../archive/feature-carousels/roleplay-six-slides/assets/Freesentation-7Bold.ttf'); font-weight: 700; font-display: block; }
@@ -74,3 +80,5 @@ footer i { font-style: normal; color: #000; font-size: 34px; margin-left: 28px; 
 
 /* 스낵 소개편과 같은 크림·라일락 톤 및 1080×1420 규격이에요. */
 .slide{height:1420px;background:#f2efe8}.cover,.closing{background:#dfdbf0}.small-note{font-size:24px}.situation-list{margin-top:34px}.situation{background:#fff9}.situation.lilac{background:#e8e4f4}.situation.lime{background:#e5f5d3}.coffee-scene{background:#fff9}.marked{background:none}.closing-lines span{font-size:42px}.closing-lines span:nth-child(2){margin-left:130px}.closing-lines span:nth-child(3){margin-left:250px}.cta{font-size:34px}.chat-capture{margin-top:45px}.setup-feature{margin-top:40px}footer{border-color:#0002}.closing-brand{margin-top:65px}.source-note{font-size:24px}@media print{@page{size:1080px 1420px}}
+
+h1 { font-family: 'EF Jejudoldam', Freesentation, sans-serif; font-synthesis: none; }

@@ -8,7 +8,7 @@
 - [03 buy / purchase](../buy-purchase/preview.png) · [캡션](../buy-purchase/upload/caption.txt)
 - [04 bank](../bank/preview.png) · [캡션](../bank/upload/caption.txt)
 
-각 게시물의 `upload/01.png`부터 `upload/04.png`가 업로드용 파일이에요. 1080×1420 PNG 총 16장이며, 구성은 표지 → 뜻·쓰임 → 예문·번역 → 질문·브랜드예요. 앱 사용 안내와 위젯 소개 장은 넣지 않았어요. 폰트는 교체 전 Freesentation이에요.
+각 게시물의 `upload/01.png`부터 `upload/04.png`가 업로드용 파일이에요. 1080×1420 PNG 총 16장이며, 구성은 표지 → 뜻·쓰임 → 예문·번역 → 질문·브랜드예요. 앱 사용 안내와 위젯 소개 장은 넣지 않았어요. 폰트는 제목 EF_제주돌담·본문 Freesentation이에요.
 
 ## 원문과 편집 구분
 

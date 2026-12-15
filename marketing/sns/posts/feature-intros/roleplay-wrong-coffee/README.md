@@ -14,7 +14,7 @@
 
 - 편집: `source/index.html`, `source/styles.css`
 - PNG: 1080×1420, 5장
-- 폰트: Freesentation. 팀원 제목 폰트가 전달되면 교체할 수 있어요.
+- 폰트: 제목 EF_제주돌담, 본문 Freesentation.
 - 색상: 스낵 소개편과 이어지는 크림 본문·라일락 표지/마무리
 - 3장: `../../../archive/feature-carousels/roleplay-six-slides/captures/coffee-setup.png`의 실제 상황 입력과 시작 버튼을 확대했어요.
 - 4장: `../../../archive/feature-carousels/roleplay-six-slides/captures/coffee-conversation.png`의 실제 요청과 응답을 확대했어요.

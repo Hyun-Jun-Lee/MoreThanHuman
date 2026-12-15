@@ -55,7 +55,7 @@ python3 -m http.server 4174 --directory marketing/sns/templates/snack-carousel
 
 ## 폰트 변경
 
-현재 제목·본문 모두 앱의 Freesentation을 사용해요. 팀원 이미지의 제목 폰트를 추정해 다른 이름으로 표기하지 않았어요. 새 폰트를 `assets/`에 넣고 `styles.css`의 `@font-face`, `--heading-font` 또는 `--body-font`를 변경한 뒤 다시 출력해요. 폰트별 폭이 다르므로 PNG와 영상을 다시 검수해요. Freesentation 라이선스는 assets에 있어요.
+카드와 영상의 제목은 EF_제주돌담, 본문과 앱 화면은 Freesentation을 사용해요. 제목 폰트는 `assets/EF_jejudoldam.otf`에서 팀원이 제공한 원본을 참조해요. Freesentation 라이선스는 assets에 있어요.
 
 ## 화면 재구성과 타임라인
 

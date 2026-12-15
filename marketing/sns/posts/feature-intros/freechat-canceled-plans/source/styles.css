@@ -1,3 +1,9 @@
+@font-face {
+  font-family: 'EF Jejudoldam';
+  src: url('../../../../origin_asset/EF_jejudoldam(OTF).otf') format('opentype');
+  font-weight: 400;
+  font-display: block;
+}
 @font-face {font-family:Snack;src:url('../../../../templates/snack-carousel/assets/Freesentation-4Regular.ttf');font-weight:400}
 @font-face {font-family:Snack;src:url('../../../../templates/snack-carousel/assets/Freesentation-7Bold.ttf');font-weight:700}
 * {box-sizing:border-box}
@@ -32,3 +38,5 @@ small,.note {font-size:26px;color:#54545b}
 .question {background:#f4f1e9;justify-content:center;min-height:340px}
 .cta {background:black;color:white;border-radius:65px;padding:30px;text-align:center;margin-top:70px;font-size:39px;font-weight:700}
 .last {text-align:center;font-size:30px;margin-top:26px}
+
+h1, article > h2 { font-family: 'EF Jejudoldam', Freesentation, sans-serif; font-synthesis: none; }
