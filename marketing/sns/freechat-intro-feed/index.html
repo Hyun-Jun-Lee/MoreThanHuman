@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><title>tomatalk FreeChat · 약속 취소</title>
+<link rel="stylesheet" href="styles.css">
+<main>
+  <article id="slide-01" class="lilac">
+    <header>tomatalk　/　FreeChat</header>
+    <section class="notification"><small>메시지 · 지금</small><p>미안, 오늘 못 갈 것 같아 ㅠㅠ</p></section>
+    <h1>약속이 취소됐는데,<br>왜 좀 좋지?</h1>
+    <footer>@bite_tomatalk <b>01 / 05</b></footer>
+  </article>
+  <article id="slide-02">
+    <header>tomatalk　/　FreeChat</header>
+    <h2>답장은<br>“다음에 보자!”였고,</h2>
+    <section class="scene"><span>🛋️</span><h3>저는 벌써 잠옷으로<br>갈아입었어요.</h3></section>
+    <p class="sub">친구가 싫은 건 아니고요.<br>오늘은 그냥 집에 있고 싶었어요.</p>
+    <footer>@bite_tomatalk <b>02 / 05</b></footer>
+  </article>
+  <article id="slide-03">
+    <header>tomatalk　/　FreeChat</header>
+    <h2>오늘 영어로 할 얘기는<br>이거예요.</h2>
+    <p class="sub">약속 취소되고 신났던 얘기.</p>
+    <section class="entry"><small>대화 주제</small><div class="field">Why I was happy my plans<br>got canceled<span class="cursor"></span></div></section>
+    <p class="note">화면 재구성</p>
+    <p class="sub">정해진 커리큘럼은 없어요.<br>오늘 얘기하고 싶은 걸 적어보세요.</p>
+    <footer>@bite_tomatalk <b>03 / 05</b></footer>
+  </article>
+  <article id="slide-04">
+    <header>tomatalk　/　FreeChat</header>
+    <h2>약속이 취소됐는데,<br>결말은 라면 두 봉지.</h2>
+    <section class="chat" lang="en">
+      <p class="mine">Honestly, I was glad my plans got canceled.</p>
+      <p class="theirs">What did you end up doing?</p>
+      <p class="mine">I put my pajamas back on and made ramen. Two packs, actually.</p>
+    </section>
+    <p class="note">대화 예시 · 화면 재구성</p>
+    <footer>@bite_tomatalk <b>04 / 05</b></footer>
+  </article>
+  <article id="slide-05" class="lilac">
+    <header>tomatalk　/　FreeChat</header>
+    <h2>약속이 취소돼서<br>저녁이 통째로 비었어요.</h2>
+    <section class="question"><span>🍜</span><h3>뭐 하실래요?</h3></section>
+    <div class="cta">tomatalk에서 내 얘기로 영어 대화 시작하기 ↗</div>
+    <p class="sub last">프로필 링크에서 만나요.</p>
+    <footer>@bite_tomatalk <b>05 / 05</b></footer>
+  </article>
+</main>
+<script>
+const selected = new URLSearchParams(location.search).get('slide');
+if (/^0[1-5]$/.test(selected)) {
+  document.querySelectorAll('article').forEach(page => page.hidden = page.id !== 'slide-' + selected);
+}
+</script></html>

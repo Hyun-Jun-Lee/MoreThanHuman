@@ -1,0 +1,16 @@
+{
+  "id": "e693c035-30e7-4056-aaf3-ead39cbcebfe",
+  "content_type": "idiomatic_expression",
+  "content_language": "en",
+  "explanation_language": "ko",
+  "payload": {
+    "usage": "낯선 사람들이 모인 자리에서 긴장을 완화하고 대화를 시작할 때 사용합니다.",
+    "example": "He told a funny joke to break the ice at the beginning of the meeting.",
+    "meaning": "어색한 분위기를 깨고 사람들을 편안하게 만들기 위해 말이나 행동을 하는 것",
+    "expression": "break the ice",
+    "literal_meaning": "얼음을 깨다",
+    "example_translation": "그는 회의 시작 부분에서 어색함을 깨기 위해 재미있는 농담을 했다."
+  },
+  "published_at": "2026-11-26 14:02:39.967506+00:00",
+  "updated_at": "2026-11-26 14:02:39.978228+00:00"
+}
