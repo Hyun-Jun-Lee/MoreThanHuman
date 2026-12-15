@@ -14,6 +14,65 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 
 void main() {
+  testWidgets(
+    'chat scrolls behind the full translucent header and opens with readable history',
+    (tester) async {
+      tester.view.padding = const FakeViewPadding(top: 24);
+      tester.view.viewPadding = const FakeViewPadding(top: 24);
+      addTearDown(tester.view.resetPadding);
+      addTearDown(tester.view.resetViewPadding);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            conversationRepositoryProvider.overrideWithValue(
+              _LongConversationRepository(),
+            ),
+          ],
+          child: const MaterialApp(
+            home: ConversationScreen(conversationId: 'conversation-id'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final list = find.byType(ListView);
+      final header = tester.getRect(find.byType(AppBar));
+      final blur = tester.getRect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byType(BackdropFilter),
+        ),
+      );
+      expect(blur, header);
+      expect(tester.getTopLeft(list).dy, 0);
+      expect(
+        tester.widget<ListView>(list).padding,
+        EdgeInsets.only(top: header.height),
+      );
+      final position = tester
+          .state<ScrollableState>(
+            find
+                .descendant(of: list, matching: find.byType(Scrollable))
+                .first,
+          )
+          .position;
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      final oldest = find.text('Message 80');
+      expect(
+        tester.getTopLeft(oldest).dy,
+        greaterThanOrEqualTo(header.bottom),
+      );
+      final distance = tester.getCenter(oldest).dy - blur.center.dy;
+      position.jumpTo(position.pixels - distance);
+      await tester.pumpAndSettle();
+      expect(blur.contains(tester.getCenter(oldest)), isTrue);
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
+
   testWidgets('pending reply uses only loading and recovers automatically', (
     tester,
   ) async {
@@ -483,7 +542,6 @@ void main() {
         300,
         scrollable: find.byType(Scrollable).first,
       );
-      // 헤더 뒤로 스크롤되는 목록이므로 버튼을 가려지지 않는 중앙에 놓아요.
       await Scrollable.ensureVisible(
         tester.element(find.byTooltip('Show grammar feedback')),
         alignment: 0.5,

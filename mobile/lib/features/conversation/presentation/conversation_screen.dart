@@ -159,11 +159,13 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     final bool turnLimitReached = access?.canSend == false;
     _scheduleRead(startPreview, access?.locked == true);
 
+    final headerHeight = MediaQuery.paddingOf(context).top + kToolbarHeight;
     final messageArea = conversation.when(
       loading: () => startPreview == null
           ? AppAsyncStateView.loading(message: copy.loadingMessages)
           : _ConversationMessageList(
               key: ValueKey(widget.conversationId),
+              headerHeight: headerHeight,
               conversationId: widget.conversationId,
               state: _withStartPreview(
                 const ConversationState.empty(),
@@ -187,6 +189,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       ),
       data: (ConversationState state) => _ConversationMessageList(
         key: ValueKey(widget.conversationId),
+        headerHeight: headerHeight,
         conversationId: widget.conversationId,
         state: _withStartPreview(state, startPreview),
         voiceFailureReason: _voiceInput.failureReason,
@@ -558,6 +561,7 @@ class _VoiceInputState {
 
 class _ConversationMessageList extends ConsumerStatefulWidget {
   const _ConversationMessageList({
+    required this.headerHeight,
     required this.conversationId,
     required this.state,
     required this.canLoadOlder,
@@ -570,6 +574,7 @@ class _ConversationMessageList extends ConsumerStatefulWidget {
   });
 
   final String conversationId;
+  final double headerHeight;
   final ConversationState state;
   final bool canLoadOlder;
   final bool turnLimitReached;
@@ -788,9 +793,7 @@ class _ConversationMessageListState
     return ListView(
       controller: _scrollController,
       reverse: true,
-      padding: EdgeInsets.only(
-        top: MediaQuery.viewPaddingOf(context).top + kToolbarHeight,
-      ),
+      padding: EdgeInsets.only(top: widget.headerHeight),
       children: children.reversed.toList(growable: false),
     );
   }
