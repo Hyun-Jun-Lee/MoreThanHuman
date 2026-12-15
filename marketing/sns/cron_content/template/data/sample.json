@@ -1,0 +1,16 @@
+{
+  "content_type": "idiomatic_expression",
+  "content_language": "en",
+  "explanation_language": "ko",
+  "payload": {
+    "expression": "under the weather",
+    "meaning": "몸 상태가 좋지 않거나 가벼운 질병을 앓고 있는 상태를 의미합니다.",
+    "usage": "주로 감기나 피로처럼 심각하지 않은 가벼운 신체적 불편함을 표현할 때 사용합니다.",
+    "example": "I'm feeling a bit under the weather today, so I think I'll stay home and rest.",
+    "example_translation": "오늘 몸 상태가 조금 안 좋아서 집에 머물며 쉬어야겠어요."
+  },
+  "marketing": {
+    "discovery_headline": "날씨 얘기가\n아니었어요.",
+    "short_meaning": "몸이 조금 안 좋을 때\n쓰는 표현이에요."
+  }
+}
