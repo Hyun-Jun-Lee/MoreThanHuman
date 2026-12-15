@@ -1,0 +1,34 @@
+[
+  {
+    "folder": "../break-the-ice",
+    "source_id": "e693c035-30e7-4056-aaf3-ead39cbcebfe",
+    "content_type": "idiomatic_expression",
+    "title": "break the ice",
+    "queried_at": "2026-12-15",
+    "status_filter": "published"
+  },
+  {
+    "folder": "../make-reach-decision",
+    "source_id": "13c746c7-82e7-4b62-bed4-ef40b0c5c808",
+    "content_type": "collocation",
+    "title": "make a decision & reach a decision",
+    "queried_at": "2026-12-15",
+    "status_filter": "published"
+  },
+  {
+    "folder": "../buy-purchase",
+    "source_id": "6c4ceb33-17e5-452e-afdf-3590a9109dcb",
+    "content_type": "register_contrast",
+    "title": "buy & purchase",
+    "queried_at": "2026-12-15",
+    "status_filter": "published"
+  },
+  {
+    "folder": "../bank",
+    "source_id": "5334e03e-d6f5-4eed-95d2-0d5e6105bed1",
+    "content_type": "homonym",
+    "title": "bank",
+    "queried_at": "2026-12-15",
+    "status_filter": "published"
+  }
+]
