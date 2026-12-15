@@ -6,3 +6,4 @@
 - [팀원 스낵 피드 원본](cron_content/first_feed/): 디자인 참고용 PNG 6장이에요.
 - [스낵 자동 제작 템플릿](cron_content/template/README.md): JSON 기반 캐러셀 6장, 앱·위젯 재현 화면과 10초 무음 광고 영상이에요.
 - [piece of cake 캐러셀](cron_content/2026-12-15-piece-of-cake/README.md): DB에서 조회한 발행 관용 표현으로 제작한 6장 PNG와 캡션이에요.
+- [평소 스낵 게시물 4편](cron_content/regular-batch-2026-12-15/README.md): DB 스낵 4건으로 만든 4장형 캐러셀 총 16장과 캡션이에요.

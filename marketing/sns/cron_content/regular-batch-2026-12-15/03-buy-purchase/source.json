@@ -1,0 +1,27 @@
+{
+  "id": "6c4ceb33-17e5-452e-afdf-3590a9109dcb",
+  "content_type": "register_contrast",
+  "content_language": "en",
+  "explanation_language": "ko",
+  "payload": {
+    "items": [
+      {
+        "label": "Informal",
+        "usage": "친구, 가족 등 가까운 사이에서 일상적으로 물건을 살 때 사용하는 캐주얼한 표현입니다.",
+        "example": "I went to the mall and decided to buy a new pair of sneakers.",
+        "expression": "buy",
+        "example_translation": "쇼핑몰에 가서 새 운동화를 사기로 했어."
+      },
+      {
+        "label": "Formal",
+        "usage": "비즈니스 문서, 공식적인 보고서 또는 격식 있는 상황에서 물건을 구매했음을 나타낼 때 사용합니다.",
+        "example": "The company decided to purchase new software to improve productivity.",
+        "expression": "purchase",
+        "example_translation": "회사는 생산성 향상을 위해 새로운 소프트웨어를 구매하기로 결정했습니다."
+      }
+    ],
+    "situation": "비즈니스 보고서에서 거래를 설명할 때와 친구에게 쇼핑에 대해 이야기할 때의 차이입니다."
+  },
+  "published_at": "2026-11-26 14:02:44.167654+00:00",
+  "updated_at": "2026-11-26 14:02:44.179471+00:00"
+}

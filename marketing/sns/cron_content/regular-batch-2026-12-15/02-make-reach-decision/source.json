@@ -1,0 +1,25 @@
+{
+  "id": "13c746c7-82e7-4b62-bed4-ef40b0c5c808",
+  "content_type": "collocation",
+  "content_language": "en",
+  "explanation_language": "ko",
+  "payload": {
+    "items": [
+      {
+        "example": "It is difficult to make a decision when you have too many options.",
+        "meaning": "어떤 선택을 하거나 결론에 도달하다.",
+        "expression": "make a decision",
+        "example_translation": "선택지가 너무 많을 때는 결정을 내리기가 어렵다."
+      },
+      {
+        "example": "The committee will reach a decision after reviewing all the evidence.",
+        "meaning": "심사숙고 끝에 최종적인 선택에 이르다.",
+        "expression": "reach a decision",
+        "example_translation": "위원회는 모든 증거를 검토한 후 결정을 내릴 것이다."
+      }
+    ],
+    "headword": "decision"
+  },
+  "published_at": "2026-11-26 14:02:41.518596+00:00",
+  "updated_at": "2026-11-26 14:02:41.538353+00:00"
+}

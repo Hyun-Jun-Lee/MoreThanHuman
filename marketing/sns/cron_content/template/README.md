@@ -1,6 +1,6 @@
-# 스낵 자동 제작 템플릿 v1
+# 스낵 자동 제작 템플릿 v2
 
-팀원 [first_feed](../first_feed/) PNG의 구성과 라일락·크림 배경을 참고한 편집 원본이에요. **영어→한국어 관용 표현** 한 건으로 캐러셀 6장과 10초 무음 세로 광고 영상을 생성해요. 다른 스낵 유형은 오류로 중단하며, 비교형 템플릿은 아직 구현하지 않았어요.
+팀원 [first_feed](../first_feed/) PNG의 구성과 라일락·크림 배경을 참고한 편집 원본이에요. **영어→한국어 관용 표현** 한 건으로 캐러셀 6장과 10초 무음 세로 광고 영상을 생성해요. 기존 6장·영상 모드는 관용 표현만 지원해요. 새 `--regular` 모드는 관용 표현·단어 조합·말투 비교·동일 발음/단어의 뜻 비교·쓰임 비교를 지원하며 4장 PNG를 생성해요. 지역 표현 유형은 예문이 없는 데이터 구조이므로 이 모드에서 지원하지 않아요.
 
 ## 결과물
 
@@ -68,3 +68,14 @@ python3 -m http.server 4174 --directory marketing/sns/cron_content/template
 | 9–10초 | 1초 | 브랜드·CTA |
 
 문자열은 HTML 이스케이프하고 원문 표현에 해당하는 예문 구간만 강조해요. 지원하지 않는 유형과 필수값 누락을 거부하고 본문 영역 넘침을 검사해요. 자동 출력 후 시각 검수는 여전히 필요해요. 매우 긴 콘텐츠는 문구를 임의로 잘라내지 않고 템플릿 조정 대상으로 남겨요.
+
+## 평소 게시물 4장 모드
+
+```sh
+node marketing/sns/cron_content/template/render.mjs --regular \
+  --data /absolute/path/content.json --out /absolute/path/output
+```
+
+`regular.js`가 표지 → 뜻·쓰임 → 예문 → 질문·브랜드를 구성해요. 비교형은 payload.items의 두 항목을 함께 보여줘요. `marketing.closing_question`은 필수, `cover_title`과 `closing_prompt`는 선택이에요. 질문은 DB의 학습 콘텐츠와 분리된 편집 문구예요. 줄바꿈은 JSON 문자열의 `\n`으로 지정해요. 이 모드는 영상 생성을 하지 않아요. 6장 모드와 출력 폴더를 분리해 이전 장 이미지가 남지 않게 해요.
+
+[제작한 평소 게시물 4편](../regular-batch-2026-12-15/README.md)을 입력 예시로 사용할 수 있어요.

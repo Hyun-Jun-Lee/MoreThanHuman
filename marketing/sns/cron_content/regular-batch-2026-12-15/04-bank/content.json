@@ -1,0 +1,29 @@
+{
+  "id": "5334e03e-d6f5-4eed-95d2-0d5e6105bed1",
+  "content_type": "homonym",
+  "content_language": "en",
+  "explanation_language": "ko",
+  "payload": {
+    "items": [
+      {
+        "example": "I need to go to the bank to deposit my paycheck.",
+        "meaning": "돈을 보관하거나 대출하는 금융 기관.",
+        "expression": "bank",
+        "example_translation": "월급을 입금하러 은행에 가야 해요."
+      },
+      {
+        "example": "We sat on the river bank and watched the sunset.",
+        "meaning": "강이나 호수 옆의 땅, 즉 강둑이나 물가.",
+        "expression": "bank",
+        "example_translation": "우리는 강둑에 앉아 노을을 바라보았다."
+      }
+    ]
+  },
+  "published_at": "2026-11-26 14:02:42.573085+00:00",
+  "updated_at": "2026-11-26 14:02:42.600905+00:00",
+  "marketing": {
+    "cover_title": "bank",
+    "closing_question": "bank에서 떠올린 건\n은행인가요, 강둑인가요?",
+    "closing_prompt": "오늘 알게 된 다른 뜻을 기억해두세요."
+  }
+}

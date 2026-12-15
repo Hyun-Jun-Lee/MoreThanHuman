@@ -9,7 +9,9 @@ const root=path.dirname(fileURLToPath(import.meta.url));
 const args=process.argv.slice(2);const value=(name,fallback)=>args.includes(name)?args[args.indexOf(name)+1]:fallback;
 const input=path.resolve(value('--data',path.join(root,'data/sample.json')));
 const output=path.resolve(value('--out',path.join(root,'exports')));
-const onlySlides=args.includes('--slides-only');
+const regularMode=args.includes('--regular');
+const onlySlides=regularMode||args.includes('--slides-only');
+const slideNumbers=Array.from({length:regularMode?4:6},(_,i)=>i+1);
 const record=JSON.parse(await readFile(input,'utf8'));
 await mkdir(output,{recursive:true});
 const temp=await mkdtemp(path.join(tmpdir(),'tomatalk-render-'));
@@ -29,14 +31,14 @@ try{
  await c('Page.enable');await c('Emulation.setDeviceMetricsOverride',{width:1080,height:1420,deviceScaleFactor:1,mobile:false});
  await c('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/`});
  await evaluate('new Promise(resolve=>document.readyState==="complete"?resolve():addEventListener("load",resolve,{once:true}))');
- await evaluate('window.ready');await evaluate(`window.setRecord(${JSON.stringify(record)})`);
+ await evaluate('window.ready');await evaluate(`window.${regularMode?"setRegularRecord":"setRecord"}(${JSON.stringify(record)})`);
  const capture=async(file)=>{await evaluate('Promise.all([...document.images].map(i=>i.decode()))');const {data}=await c('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(file,Buffer.from(data,'base64'));};
- for(let n=1;n<=6;n++){await evaluate(`window.renderSlide(${n})`);await evaluate("window.checkLayout()");await capture(path.join(output,`slide-${String(n).padStart(2,'0')}.png`));}
+ for(const n of slideNumbers){await evaluate(`window.${regularMode?"renderRegularSlide":"renderSlide"}(${n})`);await evaluate("window.checkLayout()");await capture(path.join(output,`slide-${String(n).padStart(2,'0')}.png`));}
  await writeFile(path.join(output,'source.json'),JSON.stringify(record,null,2)+'\n');
- console.log('6장 PNG 출력 완료');
- const gallery=`<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>tomatalk 제작 미리보기</title><style>body{font-family:system-ui;margin:32px;background:#f2efe8}main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;max-width:1050px}img{width:100%;display:block}figure{margin:0}figcaption{margin:10px 0}video{width:320px;max-width:100%}a{color:#111}</style><h1>tomatalk · 스낵 템플릿</h1><main>${[1,2,3,4,5,6].map(n=>`<figure><a href="slide-0${n}.png"><img src="slide-0${n}.png" alt="${n}장"></a><figcaption>0${n}</figcaption></figure>`).join('')}</main>${onlySlides?'':'<h2>10초 무음 광고 영상</h2><video controls loop muted playsinline src="tomatalk-snack-10s.mp4"></video>'}</html>`;
+ console.log(`${slideNumbers.length}장 PNG 출력 완료`);
+ const gallery=`<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>tomatalk 제작 미리보기</title><style>body{font-family:system-ui;margin:32px;background:#f2efe8}main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;max-width:1050px}img{width:100%;display:block}figure{margin:0}figcaption{margin:10px 0}video{width:320px;max-width:100%}a{color:#111}</style><h1>tomatalk · 스낵 템플릿</h1><main>${slideNumbers.map(n=>`<figure><a href="slide-0${n}.png"><img src="slide-0${n}.png" alt="${n}장"></a><figcaption>0${n}</figcaption></figure>`).join('')}</main>${onlySlides?'':'<h2>10초 무음 광고 영상</h2><video controls loop muted playsinline src="tomatalk-snack-10s.mp4"></video>'}</html>`;
  await writeFile(path.join(output,'preview.html'),gallery);
- await writeFile(path.join(output,'caption.txt'),`${record.payload.expression} 🍅\n\n${record.payload.meaning}\n\n${record.payload.example}\n${record.payload.example_translation||''}\n\n오늘의 영어 한입, tomatalk.\n#토마톡 #tomatalk #영어표현\n`);
+ await writeFile(path.join(output,'caption.txt'),regularMode?await evaluate('window.regularCaption()'):`${record.payload.expression} 🍅\n\n${record.payload.meaning}\n\n${record.payload.example}\n${record.payload.example_translation||''}\n\n오늘의 영어 한입, tomatalk.\n#토마톡 #tomatalk #영어표현\n`);
 
  if(!onlySlides){
   await mkdir(`${temp}/frames`);await c('Emulation.setDeviceMetricsOverride',{width:1080,height:1920,deviceScaleFactor:1,mobile:false});
