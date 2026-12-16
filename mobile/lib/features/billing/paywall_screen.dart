@@ -37,6 +37,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
   @override
   Widget build(BuildContext context) {
     final ko = AppCopy.of(context).isKorean;
+    final termsUrl = AppConfig.termsOfUseUrl;
     final state = ref.watch(billingControllerProvider);
     final balance = ref.watch(billingEntitlementProvider);
     final products = [...state.products]
@@ -100,12 +101,13 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                 Wrap(
                   alignment: WrapAlignment.center,
                   children: [
-                    TextButton(
-                      onPressed: busy
-                          ? null
-                          : () => launchUrl(Uri.parse(AppConfig.termsOfUseUrl)),
-                      child: Text(ko ? '이용약관' : 'Terms of Use'),
-                    ),
+                    if (termsUrl != null)
+                      TextButton(
+                        onPressed: busy
+                            ? null
+                            : () => launchUrl(Uri.parse(termsUrl)),
+                        child: Text(ko ? '이용약관' : 'Terms of Use'),
+                      ),
                     TextButton(
                       onPressed: busy
                           ? null

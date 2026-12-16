@@ -332,7 +332,7 @@ flutter run --dart-define-from-file=.env.local.json
 
 2026-12-02: Android 앱 아이콘·시작 화면에 tomatalk 리소스를 적용했어요. 앱 데이터의 클라우드 백업·기기 이전은 제외하고, 로컬 HTTP는 debug에서만 허용해요. 녹음 중 앱을 벗어나면 업로드 없이 취소하고 복귀 후 다시 녹음하도록 안내해요.
 
-릴리스는 `android/key.properties`의 업로드 키가 있어야 빌드돼요. `android/key.properties.example`을 참고하고 실제 파일·키는 커밋하지 않아요. `API_BASE_URL`, `SUPABASE_URL`, Android용 `TERMS_OF_USE_URL`의 HTTPS 주소와 `SUPABASE_PUBLISHABLE_KEY`, `GOOGLE_SERVER_CLIENT_ID`를 공개 설정 파일에 명시해야 해요. Apple EULA로 Android 릴리스를 만들 수 없어요.
+릴리스는 `android/key.properties`의 업로드 키가 있어야 빌드돼요. `android/key.properties.example`을 참고하고 실제 파일·키는 커밋하지 않아요. `API_BASE_URL`, `SUPABASE_URL`의 HTTPS 주소와 `SUPABASE_PUBLISHABLE_KEY`, `GOOGLE_SERVER_CLIENT_ID`를 공개 설정 파일에 명시해야 해요. Android 이용약관을 게시한 경우에만 `TERMS_OF_USE_URL`에 해당 HTTPS 주소를 지정해요. 생략하면 상점에 개인정보처리방침 링크만 표시돼요.
 
 ```bash
 # mobile/ 디렉터리에서 실행해요.

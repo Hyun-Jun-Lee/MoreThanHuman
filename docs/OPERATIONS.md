@@ -401,7 +401,7 @@ Android 로그인은 Google과 게스트만 제공해요. Apple 로그인은 iOS
 
 1. Android SDK/JDK를 준비하고 `flutter doctor -v`로 경로를 확인해요. SDK가 기본 위치에 없으면 `ANDROID_HOME`을 지정해요.
 2. `mobile/android/key.properties.example`을 `key.properties`로 복사하고 실제 업로드 키 경로·alias·비밀번호를 로컬에서 입력해요. 상대 `storeFile` 경로는 `mobile/android/` 기준이에요. 업로드 키와 Play App Signing 인증서는 별개이며 파일·비밀번호를 저장소에 넣지 않아요.
-3. 무시되는 `mobile/.env.android.prod.json`에 `API_BASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `GOOGLE_SERVER_CLIENT_ID`, `TERMS_OF_USE_URL`을 넣어요. API·Supabase·Android 약관은 HTTPS로 명시해요. `TERMS_OF_USE_URL`에 기본 Apple EULA를 사용할 수 없어요. 개인정보 주소는 실제 배포 주소를 확인하고 필요하면 `PRIVACY_POLICY_URL`·`PRIVACY_POLICY_URL_EN`도 지정해요.
+3. 무시되는 `mobile/.env.android.prod.json`에 `API_BASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `GOOGLE_SERVER_CLIENT_ID`를 넣어요. API·Supabase 주소는 HTTPS로 명시해요. Android 이용약관 링크를 표시할 때만 `TERMS_OF_USE_URL`에 공개 HTTPS 주소를 지정해요. `TERMS_OF_USE_URL`에 기본 Apple EULA를 사용할 수 없어요. 개인정보 주소는 실제 배포 주소를 확인하고 필요하면 `PRIVACY_POLICY_URL`·`PRIVACY_POLICY_URL_EN`도 지정해요.
 4. `mobile/`에서 아래 명령을 실행해요. 버전번호는 Play에 올린 이전 값보다 커야 해요.
 
 ```bash
@@ -412,7 +412,7 @@ bash scripts/build_android_bundle.sh 1.0.0 1 .env.android.prod.json
 
 앱의 INTERNET·마이크 권한은 main manifest가 소유해요. HTTP는 debug에서만 허용하고 release/profile은 HTTPS만 사용해요. 백업과 기기 이전은 암호화 저장소·로컬 스낵 진행을 포함해 제외해요. 새 기기에서는 재로그인으로 서버 기록을 복구하며 일일 스낵 진행은 이전하지 않아요.
 
-출시 전에는 AAB 서명·merged manifest·실효 SDK·네이티브 라이브러리 호환, Play 내부 트랙 설치·Google 인증서 설정, 실제 약관 URL, Pixel/Samsung에서 아이콘·시작 화면·키보드·뒤로가기·권한·음성 중단을 확인해요. Play 결제·Glance 위젯 코드는 포함돼 있지만 외부 설정·실제 구매·Google 로그인·launcher 검증 전에는 공개 출시하지 않아요. [Flutter 배포 안내](https://docs.flutter.dev/deployment/android)와 [Android 백업 정책](https://developer.android.com/identity/data/autobackup)을 기준으로 재확인해요.
+출시 전에는 AAB 서명·merged manifest·실효 SDK·네이티브 라이브러리 호환, Play 내부 트랙 설치·Google 인증서 설정, 개인정보처리방침 URL과 설정한 경우 이용약관 URL, Pixel/Samsung에서 아이콘·시작 화면·키보드·뒤로가기·권한·음성 중단을 확인해요. Play 결제·Glance 위젯 코드는 포함돼 있지만 외부 설정·실제 구매·Google 로그인·launcher 검증 전에는 공개 출시하지 않아요. [Flutter 배포 안내](https://docs.flutter.dev/deployment/android)와 [Android 백업 정책](https://developer.android.com/identity/data/autobackup)을 기준으로 재확인해요.
 
 
 

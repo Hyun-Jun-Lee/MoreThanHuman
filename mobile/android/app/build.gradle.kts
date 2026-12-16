@@ -31,7 +31,9 @@ fun validateAndroidRelease() {
             val entry = String(Base64.getDecoder().decode(it)).split('=', limit = 2)
             entry[0] to entry.getOrElse(1) { "" }
         }
-    listOf("API_BASE_URL", "SUPABASE_URL", "TERMS_OF_USE_URL").forEach {
+    val publicUrls = mutableListOf("API_BASE_URL", "SUPABASE_URL")
+    if (!defines["TERMS_OF_USE_URL"].isNullOrBlank()) publicUrls.add("TERMS_OF_USE_URL")
+    publicUrls.forEach {
         val url = URI(defines[it].orEmpty())
         require(url.scheme == "https" && !url.host.isNullOrBlank() &&
             url.host !in listOf("localhost", "127.0.0.1", "10.0.2.2")) {

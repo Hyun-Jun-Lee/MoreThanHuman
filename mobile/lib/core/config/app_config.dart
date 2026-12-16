@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 abstract final class AppConfig {
   static const String apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
@@ -26,11 +28,14 @@ abstract final class AppConfig {
     'PRIVACY_POLICY_URL_EN',
     defaultValue: 'https://www.curitalk.app/en/privacy',
   );
-  static const String termsOfUseUrl = String.fromEnvironment(
-    'TERMS_OF_USE_URL',
-    defaultValue:
-        'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/',
-  );
+  static String? get termsOfUseUrl {
+    final configured = _optional(
+      const String.fromEnvironment('TERMS_OF_USE_URL'),
+    );
+    if (configured != null) return configured;
+    if (defaultTargetPlatform == TargetPlatform.android) return null;
+    return 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
+  }
 
   static String? get optionalGoogleClientId => _optional(googleClientId);
 

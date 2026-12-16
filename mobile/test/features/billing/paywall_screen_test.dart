@@ -83,6 +83,8 @@ void main() {
   ) async {
     final controller = _TestBillingController();
     await showStore(tester, controller, platform: TargetPlatform.android);
+    expect(find.text('이용약관'), findsNothing);
+    expect(find.text('개인정보처리방침'), findsOneWidget);
     expect(find.byKey(const ValueKey('store-purchase')), findsOneWidget);
     expect(find.text('17회'), findsOneWidget);
     debugDefaultTargetPlatformOverride = null;

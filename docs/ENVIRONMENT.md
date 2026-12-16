@@ -152,4 +152,4 @@ Compose의 `environment`는 API와 생성 컨테이너에서 ENV=prod, DEBUG=fal
 | `GOOGLE_PLAY_PUBSUB_AUDIENCE` | RTDN 사용 시 | 빈 값 | Pub/Sub push OIDC 토큰의 정확한 audience |
 | `GOOGLE_PLAY_PUBSUB_SERVICE_ACCOUNT` | RTDN 사용 시 | 빈 값 | 검증할 push 서비스 계정 이메일. Google 서명·audience·email_verified도 함께 검사해요 |
 
-`BILLING_HMAC_KEYS`는 Play 계정 식별자와 소비 대기 토큰 암호화에도 사용해요. 암호화 토큰이 남은 키 버전은 삭제하지 않아요. 서비스 계정 JSON·구매 토큰·HMAC 키를 Flutter 공개 설정이나 일반 로그에 넣지 않아요. 릴리스 앱의 `TERMS_OF_USE_URL`은 별도 Android 약관의 공개 HTTPS 주소여야 해요.
+`BILLING_HMAC_KEYS`는 Play 계정 식별자와 소비 대기 토큰 암호화에도 사용해요. 암호화 토큰이 남은 키 버전은 삭제하지 않아요. 서비스 계정 JSON·구매 토큰·HMAC 키를 Flutter 공개 설정이나 일반 로그에 넣지 않아요. Android에서 `TERMS_OF_USE_URL`은 선택값이에요. 생략하면 상점에서 이용약관 링크를 숨기고, 지정할 때는 Android에 적용되는 공개 HTTPS 주소를 사용해요.
