@@ -1,0 +1,650 @@
+{
+  "version": 1,
+  "targets": [
+    "backend/domains/admin"
+  ],
+  "items": [
+    {
+      "kind": "file",
+      "value": "backend/domains/admin/static/admin.css",
+      "file": "backend/domains/admin/static/admin.css",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "backend/domains/admin/static/admin.js",
+      "file": "backend/domains/admin/static/admin.js",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "/admin/users/",
+      "line": 262,
+      "file": "backend/domains/admin/static/admin.js"
+    },
+    {
+      "kind": "link",
+      "value": "/admin/users?",
+      "line": 334,
+      "file": "backend/domains/admin/static/admin.js"
+    },
+    {
+      "kind": "link",
+      "value": "/admin/users?",
+      "line": 633,
+      "file": "backend/domains/admin/static/admin.js"
+    },
+    {
+      "kind": "link",
+      "value": "/admin",
+      "line": 8,
+      "file": "backend/domains/admin/static/admin.js"
+    },
+    {
+      "kind": "link",
+      "value": "/admin/login",
+      "line": 64,
+      "file": "backend/domains/admin/static/admin.js"
+    },
+    {
+      "kind": "link",
+      "value": "/admin/analytics",
+      "line": 89,
+      "file": "backend/domains/admin/static/admin.js"
+    },
+    {
+      "kind": "link",
+      "value": "/admin",
+      "line": 325,
+      "file": "backend/domains/admin/static/admin.js"
+    },
+    {
+      "kind": "file",
+      "value": "backend/domains/admin/templates/analytics.html",
+      "file": "backend/domains/admin/templates/analytics.html",
+      "line": 1
+    },
+    {
+      "kind": "field",
+      "value": "start",
+      "line": 15,
+      "file": "backend/domains/admin/templates/analytics.html"
+    },
+    {
+      "kind": "field",
+      "value": "end",
+      "line": 16,
+      "file": "backend/domains/admin/templates/analytics.html"
+    },
+    {
+      "kind": "id",
+      "value": "logout",
+      "line": 4,
+      "file": "backend/domains/admin/templates/analytics.html"
+    },
+    {
+      "kind": "id",
+      "value": "total-members",
+      "line": 9,
+      "file": "backend/domains/admin/templates/analytics.html"
+    },
+    {
+      "kind": "id",
+      "value": "new-members",
+      "line": 10,
+      "file": "backend/domains/admin/templates/analytics.html"
+    },
+    {
+      "kind": "id",
+      "value": "active-chat-members",
+      "line": 11,
+      "file": "backend/domains/admin/templates/analytics.html"
+    },
+    {
+      "kind": "id",
+      "value": "analytics-filters",
+      "line": 14,
+      "file": "backend/domains/admin/templates/analytics.html"
+    },
+    {
+      "kind": "id",
+      "value": "analytics-status",
+      "line": 19,
+      "file": "backend/domains/admin/templates/analytics.html"
+    },
+    {
+      "kind": "id",
+      "value": "analytics-results",
+      "line": 20,
+      "file": "backend/domains/admin/templates/analytics.html"
+    },
+    {
+      "kind": "id",
+      "value": "signup-chart",
+      "line": 29,
+      "file": "backend/domains/admin/templates/analytics.html"
+    },
+    {
+      "kind": "file",
+      "value": "backend/domains/admin/templates/base.html",
+      "file": "backend/domains/admin/templates/base.html",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "/admin/assets/admin.css",
+      "line": 8,
+      "file": "backend/domains/admin/templates/base.html"
+    },
+    {
+      "kind": "link",
+      "value": "/admin/analytics",
+      "line": 12,
+      "file": "backend/domains/admin/templates/base.html"
+    },
+    {
+      "kind": "link",
+      "value": "/admin/analytics",
+      "line": 15,
+      "file": "backend/domains/admin/templates/base.html"
+    },
+    {
+      "kind": "link",
+      "value": "/admin/users",
+      "line": 15,
+      "file": "backend/domains/admin/templates/base.html"
+    },
+    {
+      "kind": "link",
+      "value": "/admin/topics",
+      "line": 15,
+      "file": "backend/domains/admin/templates/base.html"
+    },
+    {
+      "kind": "link",
+      "value": "/admin/snacks",
+      "line": 15,
+      "file": "backend/domains/admin/templates/base.html"
+    },
+    {
+      "kind": "id",
+      "value": "global-error",
+      "line": 16,
+      "file": "backend/domains/admin/templates/base.html"
+    },
+    {
+      "kind": "file",
+      "value": "backend/domains/admin/templates/dashboard.html",
+      "file": "backend/domains/admin/templates/dashboard.html",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "/admin/users",
+      "line": 28,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "link",
+      "value": "#",
+      "line": 36,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "field",
+      "value": "q",
+      "line": 14,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "field",
+      "value": "is_admin",
+      "line": 16,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "field",
+      "value": "is_guest",
+      "line": 17,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "field",
+      "value": "has_purchase",
+      "line": 18,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "field",
+      "value": "sort",
+      "line": 19,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "field",
+      "value": "start",
+      "line": 21,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "field",
+      "value": "end",
+      "line": 21,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "field",
+      "value": "resource_kind",
+      "line": 43,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "field",
+      "value": "quantity",
+      "line": 44,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "id",
+      "value": "logout",
+      "line": 4,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "id",
+      "value": "users-title",
+      "line": 11,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "id",
+      "value": "user-count",
+      "line": 11,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "id",
+      "value": "filters",
+      "line": 12,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "id",
+      "value": "user-query",
+      "line": 14,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "id",
+      "value": "list-error",
+      "line": 23,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "id",
+      "value": "user-list",
+      "line": 24,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "id",
+      "value": "prev-page",
+      "line": 25,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "id",
+      "value": "page-label",
+      "line": 25,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "id",
+      "value": "next-page",
+      "line": 25,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "id",
+      "value": "back-to-users",
+      "line": 28,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "id",
+      "value": "detail-placeholder",
+      "line": 29,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "id",
+      "value": "detail-error",
+      "line": 30,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "id",
+      "value": "detail-content",
+      "line": 31,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "id",
+      "value": "detail-title",
+      "line": 32,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "id",
+      "value": "detail-admin",
+      "line": 32,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "id",
+      "value": "detail-email",
+      "line": 33,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "id",
+      "value": "detail-joined",
+      "line": 34,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "id",
+      "value": "purchases-link",
+      "line": 36,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "id",
+      "value": "purchase-count",
+      "line": 36,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "id",
+      "value": "remaining-turns",
+      "line": 37,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "id",
+      "value": "slot-limit",
+      "line": 38,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "id",
+      "value": "detail-id",
+      "line": 40,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "id",
+      "value": "grant-controls",
+      "line": 41,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "id",
+      "value": "grant-form",
+      "line": 42,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "id",
+      "value": "history-list",
+      "line": 49,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "id",
+      "value": "history-prev",
+      "line": 50,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "id",
+      "value": "history-page",
+      "line": 50,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "id",
+      "value": "history-next",
+      "line": 50,
+      "file": "backend/domains/admin/templates/dashboard.html"
+    },
+    {
+      "kind": "file",
+      "value": "backend/domains/admin/templates/login.html",
+      "file": "backend/domains/admin/templates/login.html",
+      "line": 1
+    },
+    {
+      "kind": "field",
+      "value": "code",
+      "line": 11,
+      "file": "backend/domains/admin/templates/login.html"
+    },
+    {
+      "kind": "id",
+      "value": "entry-title",
+      "line": 7,
+      "file": "backend/domains/admin/templates/login.html"
+    },
+    {
+      "kind": "id",
+      "value": "code-form",
+      "line": 9,
+      "file": "backend/domains/admin/templates/login.html"
+    },
+    {
+      "kind": "id",
+      "value": "access-code",
+      "line": 11,
+      "file": "backend/domains/admin/templates/login.html"
+    },
+    {
+      "kind": "id",
+      "value": "entry-error",
+      "line": 14,
+      "file": "backend/domains/admin/templates/login.html"
+    },
+    {
+      "kind": "file",
+      "value": "backend/domains/admin/templates/purchases.html",
+      "file": "backend/domains/admin/templates/purchases.html",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "/admin/users",
+      "line": 6,
+      "file": "backend/domains/admin/templates/purchases.html"
+    },
+    {
+      "kind": "id",
+      "value": "logout",
+      "line": 4,
+      "file": "backend/domains/admin/templates/purchases.html"
+    },
+    {
+      "kind": "id",
+      "value": "purchase-back",
+      "line": 6,
+      "file": "backend/domains/admin/templates/purchases.html"
+    },
+    {
+      "kind": "id",
+      "value": "purchase-user",
+      "line": 7,
+      "file": "backend/domains/admin/templates/purchases.html"
+    },
+    {
+      "kind": "id",
+      "value": "purchase-balance",
+      "line": 7,
+      "file": "backend/domains/admin/templates/purchases.html"
+    },
+    {
+      "kind": "id",
+      "value": "catalog-error",
+      "line": 8,
+      "file": "backend/domains/admin/templates/purchases.html"
+    },
+    {
+      "kind": "id",
+      "value": "catalog-list",
+      "line": 8,
+      "file": "backend/domains/admin/templates/purchases.html"
+    },
+    {
+      "kind": "id",
+      "value": "catalog-prev",
+      "line": 9,
+      "file": "backend/domains/admin/templates/purchases.html"
+    },
+    {
+      "kind": "id",
+      "value": "catalog-page",
+      "line": 9,
+      "file": "backend/domains/admin/templates/purchases.html"
+    },
+    {
+      "kind": "id",
+      "value": "catalog-next",
+      "line": 9,
+      "file": "backend/domains/admin/templates/purchases.html"
+    },
+    {
+      "kind": "file",
+      "value": "backend/domains/admin/templates/snacks.html",
+      "file": "backend/domains/admin/templates/snacks.html",
+      "line": 1
+    },
+    {
+      "kind": "field",
+      "value": "content_language",
+      "line": 9,
+      "file": "backend/domains/admin/templates/snacks.html"
+    },
+    {
+      "kind": "field",
+      "value": "content_type",
+      "line": 10,
+      "file": "backend/domains/admin/templates/snacks.html"
+    },
+    {
+      "kind": "field",
+      "value": "status",
+      "line": 11,
+      "file": "backend/domains/admin/templates/snacks.html"
+    },
+    {
+      "kind": "id",
+      "value": "logout",
+      "line": 4,
+      "file": "backend/domains/admin/templates/snacks.html"
+    },
+    {
+      "kind": "id",
+      "value": "catalog-filters",
+      "line": 8,
+      "file": "backend/domains/admin/templates/snacks.html"
+    },
+    {
+      "kind": "id",
+      "value": "catalog-error",
+      "line": 13,
+      "file": "backend/domains/admin/templates/snacks.html"
+    },
+    {
+      "kind": "id",
+      "value": "catalog-list",
+      "line": 13,
+      "file": "backend/domains/admin/templates/snacks.html"
+    },
+    {
+      "kind": "id",
+      "value": "catalog-prev",
+      "line": 14,
+      "file": "backend/domains/admin/templates/snacks.html"
+    },
+    {
+      "kind": "id",
+      "value": "catalog-page",
+      "line": 14,
+      "file": "backend/domains/admin/templates/snacks.html"
+    },
+    {
+      "kind": "id",
+      "value": "catalog-next",
+      "line": 14,
+      "file": "backend/domains/admin/templates/snacks.html"
+    },
+    {
+      "kind": "file",
+      "value": "backend/domains/admin/templates/topics.html",
+      "file": "backend/domains/admin/templates/topics.html",
+      "line": 1
+    },
+    {
+      "kind": "field",
+      "value": "language_pair",
+      "line": 9,
+      "file": "backend/domains/admin/templates/topics.html"
+    },
+    {
+      "kind": "field",
+      "value": "archived",
+      "line": 10,
+      "file": "backend/domains/admin/templates/topics.html"
+    },
+    {
+      "kind": "id",
+      "value": "logout",
+      "line": 4,
+      "file": "backend/domains/admin/templates/topics.html"
+    },
+    {
+      "kind": "id",
+      "value": "catalog-filters",
+      "line": 8,
+      "file": "backend/domains/admin/templates/topics.html"
+    },
+    {
+      "kind": "id",
+      "value": "catalog-error",
+      "line": 12,
+      "file": "backend/domains/admin/templates/topics.html"
+    },
+    {
+      "kind": "id",
+      "value": "catalog-list",
+      "line": 12,
+      "file": "backend/domains/admin/templates/topics.html"
+    },
+    {
+      "kind": "id",
+      "value": "catalog-prev",
+      "line": 13,
+      "file": "backend/domains/admin/templates/topics.html"
+    },
+    {
+      "kind": "id",
+      "value": "catalog-page",
+      "line": 13,
+      "file": "backend/domains/admin/templates/topics.html"
+    },
+    {
+      "kind": "id",
+      "value": "catalog-next",
+      "line": 13,
+      "file": "backend/domains/admin/templates/topics.html"
+    }
+  ]
+}

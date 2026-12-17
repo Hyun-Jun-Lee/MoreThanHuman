@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 import secrets
 from typing import Annotated, Literal
 from uuid import UUID
@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from config import get_settings
 from database import get_db
+from domains.admin.analytics import dashboard
 from domains.admin.access import (
     AdminAccessDenied, AdminAccessLocked, AdminAccessService, AdminCodeUnavailable,
     attempt_key, clear_session_cookie, cookie_name, set_session_cookie,
@@ -255,12 +256,36 @@ def list_users(
     service: Annotated[AdminEntitlementService, Depends(get_admin_service)],
     q: str | None = Query(default=None, max_length=255),
     is_admin: bool | None = Query(default=None),
+    is_guest: bool | None = None,
+    has_purchase: bool | None = None,
+    sort: Literal["newest", "oldest"] = "newest",
+    start: date | None = None,
+    end: date | None = None,
+    metric: Literal["conversation", "purchase"] | None = None,
+    summary: bool = False,
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ):
-    return SuccessResponse(data=service.list_users(
-        q=q, is_admin=is_admin, limit=limit, offset=offset,
-    ))
+    try:
+        data = service.list_users(q=q, is_admin=is_admin, limit=limit, offset=offset,
+                                  is_guest=is_guest, has_purchase=has_purchase, sort=sort,
+                                  start=start, end=end, metric=metric, summary=summary)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return SuccessResponse(data=data)
+
+
+@router.get("/analytics/")
+def user_analytics(
+    _admin: Annotated[AdminAccessSessionModel, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+    start: date | None = None,
+    end: date | None = None,
+):
+    try:
+        return SuccessResponse(data=dashboard(db, start, end, datetime.utcnow()))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @router.get("/{user_id}/")
@@ -269,7 +294,7 @@ def get_user(
     _admin: Annotated[AdminAccessSessionModel, Depends(require_admin)],
     service: Annotated[AdminEntitlementService, Depends(get_admin_service)],
 ):
-    return SuccessResponse(data=service.user_data(_target(service, user_id)))
+    return SuccessResponse(data=service.user_detail(_target(service, user_id)))
 
 
 @router.get("/{user_id}/entitlement/")

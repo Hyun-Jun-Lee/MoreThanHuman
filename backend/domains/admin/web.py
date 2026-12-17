@@ -23,12 +23,20 @@ def login_page(request: Request):
     return _page(request, "login.html")
 
 
-@router.get("/admin", response_class=HTMLResponse)
-def admin_page(request: Request, db: Session = Depends(get_db)):
+@router.get("/admin/users", response_class=HTMLResponse)
+def users_page(request: Request, db: Session = Depends(get_db)):
     session = AdminAccessService(db).session(request.cookies.get(cookie_name()))
     if session is None:
         return RedirectResponse("/admin/login", status_code=303)
     return _page(request, "dashboard.html")
+
+
+@router.get("/admin", response_class=HTMLResponse)
+@router.get("/admin/analytics", response_class=HTMLResponse)
+def analytics_page(request: Request, db: Session = Depends(get_db)):
+    if AdminAccessService(db).session(request.cookies.get(cookie_name())) is None:
+        return RedirectResponse("/admin/login", status_code=303)
+    return _page(request, "analytics.html")
 
 
 @router.get("/admin/topics", response_class=HTMLResponse)

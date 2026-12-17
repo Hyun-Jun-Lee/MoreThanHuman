@@ -1,8 +1,9 @@
 """관리자의 계정 조회와 추가 슬롯·턴 지급 및 미사용분 회수."""
 from datetime import datetime
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
+from domains.admin.analytics import WEEK, conversion, date_bounds, paid_purchase
 from domains.auth.models import ProfileModel
 from shared.billing_models import CreditLotModel, ManualResourceGrantModel, PurchaseDeliveryModel, TurnReservationModel
 from shared.credit_ledger import CreditLedger
@@ -25,11 +26,30 @@ class AdminEntitlementService:
     def user_data(self, profile: ProfileModel, *, effective: dict | None = None) -> dict:
         return {'id': profile.id, 'email': profile.email, 'name': profile.name,
                 'nickname': profile.nickname, 'is_active': profile.is_active,
-                'is_admin': profile.is_admin, 'created_at': profile.created_at,
+                'is_admin': profile.is_admin, 'is_guest': profile.is_guest, 'created_at': profile.created_at,
                 'effective': effective or entitlement_for_user(self.db, profile.id)}
 
-    def list_users(self, *, q: str | None, is_admin: bool | None, limit: int, offset: int) -> dict:
+    def user_detail(self, profile: ProfileModel) -> dict:
+        count = self.db.scalar(paid_purchase(profile.id).with_only_columns(func.count()))
+        return dict(self.user_data(profile), purchase_count=count)
+
+    def list_users(self, *, q: str | None, is_admin: bool | None, limit: int, offset: int,
+                   is_guest=None, has_purchase=None, sort='newest', start=None, end=None,
+                   metric=None, summary: bool = False) -> dict:
         query = self.db.query(ProfileModel)
+        lower, upper = date_bounds(start, end)
+        if lower:
+            query = query.filter(ProfileModel.created_at >= lower)
+        if upper:
+            query = query.filter(ProfileModel.created_at < upper)
+        if is_guest is not None:
+            query = query.filter_by(is_guest=is_guest)
+        paid = paid_purchase().exists()
+        if has_purchase is not None:
+            query = query.filter(paid if has_purchase else ~paid)
+        if metric:
+            query = query.filter(ProfileModel.created_at <= datetime.utcnow() - WEEK,
+                                 conversion(self.db, metric))
         if q:
             term = q.strip()
             query = query.filter(or_(ProfileModel.id == term, ProfileModel.email.ilike(f'%{term}%'),
@@ -37,9 +57,19 @@ class AdminEntitlementService:
         if is_admin is not None:
             query = query.filter_by(is_admin=is_admin)
         count = query.count()
-        profiles = query.order_by(ProfileModel.created_at.desc(), ProfileModel.id).offset(offset).limit(limit).all()
-        results = [self.user_data(profile) for profile in profiles]
-        self.db.commit()
+        order = ProfileModel.created_at.asc() if sort == "oldest" else ProfileModel.created_at.desc()
+        page = query.order_by(order, ProfileModel.id).offset(offset).limit(limit)
+        if summary:
+            rows = page.with_entities(
+                ProfileModel.id, ProfileModel.email, ProfileModel.name, ProfileModel.nickname,
+                ProfileModel.is_admin, ProfileModel.is_guest, ProfileModel.created_at,
+                paid.label("has_purchase"),
+            ).all()
+            results = [dict(row._mapping) for row in rows]
+        else:
+            profiles = page.add_columns(paid).all()
+            results = [dict(self.user_data(profile), has_purchase=purchased) for profile, purchased in profiles]
+            self.db.commit()
         return {'results': results, 'total_count': count, 'limit': limit, 'offset': offset}
 
     def entitlement_detail(self, profile: ProfileModel) -> dict:
@@ -51,7 +81,7 @@ class AdminEntitlementService:
                                'available': CreditLedger(self.db).available(lot),
                                'revoked_at': lot.revoked_at} for lot in lots],
                   'purchases': [{'transaction_id': purchase.transaction_id, 'created_at': purchase.created_at,
-                                 'product_id': purchase.product_id, 'status': purchase.status,
+                                 'provider': purchase.provider, 'product_id': purchase.product_id, 'status': purchase.status,
                                  'resource_kind': purchase.resource_kind, 'quantity': purchase.quantity,
                                  'first_used_at': purchase.first_used_at,
                                  'support_refund_eligible': self._refund_eligible(purchase)}
@@ -64,7 +94,7 @@ class AdminEntitlementService:
             return False
         if purchase.resource_kind == 'slots':
             return purchase.first_used_at is None
-        lot = self.db.query(CreditLotModel).filter_by(user_id=purchase.user_id, source='apple',
+        lot = self.db.query(CreditLotModel).filter_by(user_id=purchase.user_id, source=purchase.provider,
                                                     source_key=purchase.transaction_id).one()
         return not self.db.query(TurnReservationModel).filter_by(lot_id=lot.id, status='committed').first()
 
@@ -75,7 +105,7 @@ class AdminEntitlementService:
                               PurchaseDeliveryModel.transaction_id.desc()).offset(offset).limit(limit).all()
         return {'user_id': profile.id, 'effective': entitlement_for_user(self.db, profile.id),
                 'results': [{'transaction_id': row.transaction_id, 'product_id': row.product_id,
-                             'environment': row.environment, 'resource_kind': row.resource_kind,
+                             'provider': row.provider, 'environment': row.environment, 'resource_kind': row.resource_kind,
                              'quantity': row.quantity, 'status': row.status,
                              'created_at': row.created_at, 'first_used_at': row.first_used_at,
                              'support_refund_eligible': self._refund_eligible(row)} for row in rows],

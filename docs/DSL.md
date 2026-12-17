@@ -670,7 +670,9 @@ SSE는 `/api/conversations/messages/{id}/grammar-feedback/stream?token=<access_t
 
 관리자는 앱의 대화창 슬롯·대화권을 무제한으로 이용해요. 관리자 웹의 코드·세션·CSRF 계약은 유지해요. 일반 회원에게만 대화창 슬롯과 대화권을 독립적으로 지급할 수 있어요. API의 `resource_kind=slots|turns`는 각각 대화창 슬롯·대화권을 뜻해요.
 
-`GET /api/admin/users/`는 `q, is_admin, limit, offset`으로 계정을 조회해요. 상세 `/{user_id}/entitlement/`는 현재 `effective`, 출처별 `credits`, 상품별 `purchases`와 `support_refund_eligible`을 반환해요. 지원 담당자가 거래를 구별할 수 있도록 인증된 관리자 응답에만 `transaction_id`와 `created_at`을 포함해요.
+`GET /api/admin/users/`는 `q, is_admin, is_guest, has_purchase, start, end, sort=newest|oldest, metric=conversation|purchase, limit, offset`으로 계정을 조회해요. 필터 생략 시 API는 전체 계정을 반환하고 웹은 일반 회원(관리자·게스트 제외)을 기본 선택해요. 웹 목록은 `summary=true`로 요청해 `id, email, name, nickname, is_admin, is_guest, created_at, has_purchase`만 조회해요. 기본 응답은 기존처럼 `effective` 권한을 포함해요. 구매는 Production의 granted 거래를 기준으로 해요. 날짜는 프로필 생성일 기준 한국시간이며 양 끝 날짜를 포함해요. metric은 가입 후 168시간이 지난 계정 중 해당 기간 안에 전환한 계정만 선택해요. `GET /api/admin/users/{user_id}/`는 회원 정보와 현재 권한 및 운영 지급 완료 거래 수 `purchase_count`를 반환해요. 웹 목록의 검색·필터·페이지(`page`)·선택 회원(`user`)은 URL에서 복원해요. 상세 `/{user_id}/entitlement/`는 현재 `effective`, 출처별 `credits`, 상품별 `purchases`와 `support_refund_eligible`을 반환해요. 지원 담당자가 거래를 구별할 수 있도록 인증된 관리자 응답에만 `transaction_id`와 `created_at`을 포함해요.
+
+`GET /api/admin/users/analytics/`는 관리자 세션에서 `start, end`로 선택한 기간의 일반 회원 가입을 조회해요. 종료일 기본값은 한국시간 오늘, 시작일 기본값은 종료일 포함 최근 30일이에요. 미래 종료일·역순 기간은 422예요. 응답은 `total_members, new_members_7d, active_chat_members_7d, start, end, signups, previous, eligible, conversation, purchase, daily[{date,count}]`예요. total_members는 전체 일반 회원 수이고 active_chat_members_7d는 조회 시점 기준 최근 168시간에 사용자 메시지를 보낸 일반 회원 수예요. new_members_7d는 같은 최근 168시간에 가입한 일반 회원 수예요. 세 지표는 가입 기간 필터와 독립적이에요. previous는 직전 동일 일수의 가입 수예요. eligible은 조회 시점에 가입 후 168시간이 지난 회원 수, conversation과 purchase는 그중 가입 시각 이상 168시간 미만에 각각 사용자 메시지 또는 운영 구매 지급 기록이 있는 회원 수예요. 삭제된 데이터는 포함하지 않으며 구매 시각은 서버 기록 기준이에요. 로그인 후 대시보드(`/admin`, `/admin/analytics`)가 먼저 열려요. 신규 가입자 카드에서 선택 기간의 사용자 목록(`/admin/users`)으로 이동해요.
 
 관리자 웹의 조회 전용 목록은 모두 공유 코드 세션 쿠키를 요구하고 `limit=20`(1..100), `offset=0`(0 이상)으로 페이지를 이동해요. 응답 `data`는 `{results, total_count, limit, offset}`이며 사용자별 구매 목록에는 `user_id`, `effective`도 포함해요.
 
@@ -678,7 +680,7 @@ SSE는 `/api/conversations/messages/{id}/grammar-feedback/stream?token=<access_t
 |---|---|
 | `GET /api/admin/catalog/topics/` | `native_language`, `target_language` (`en` 또는 `ko`), `archived` 선택 필터. 주차 제한 없이 전체 발행 주제를 발행 주차 내림차순으로 조회해요. `week_start`, `published_at`, `first_question`, `prep_card`, `has_preparation`, `archived_at`, `app_visible`, `version`을 포함해요. `app_visible`은 현재 모바일 목록과 동일하게 보관되지 않고 첫 질문이 공백이 아닐 때 true예요. |
 | `GET /api/admin/catalog/snacks/` | `content_language`, 여섯 `content_type`, `status=reserved|draft|published|archived` 선택 필터. 생성 시각 내림차순으로 조회하며 본문 `payload`, 발행 시각, `version`을 포함해요. |
-| `GET /api/admin/users/{user_id}/purchases/` | 사용자별 Apple 거래를 구매 시각 내림차순으로 조회해요. 거래 ID, 상품, 환경, 종류, 수량, 상태, 첫 사용 시각, `support_refund_eligible`과 현재 적용 권한을 포함해요. 없는 사용자는 404예요. |
+| `GET /api/admin/users/{user_id}/purchases/` | 사용자별 Apple·Google 거래를 서버 기록 시각 내림차순으로 조회해요. 거래 ID, 스토어(provider), 상품, 환경, 종류, 수량, 상태, 첫 사용 시각, `support_refund_eligible`과 현재 적용 권한을 포함해요. 없는 사용자는 404예요. |
 | `PATCH /api/admin/catalog/topics/{topic_id}/` | `{expected_version, text, first_question, prep_card}` 전체 입력. 준비 카드가 있으면 구조·언어를 검증하고 첫 질문을 첫 방향의 질문으로 동기화해요. 문구를 바꿀 때 카드를 그대로 두지 않아요. 카드가 없는 구형 주제는 학습 언어의 첫 질문을 입력해요. |
 | `DELETE /api/admin/catalog/topics/{topic_id}/` | `{expected_version}`를 받아 실제 행 삭제 대신 `archived_at`을 기록해 앱 목록·신규 시작에서 제외해요. 기존 대화·시작 기록은 유지해요. |
 | `PATCH /api/admin/catalog/snacks/{snack_id}/` | `{expected_version, knowledge_summary, payload}`를 받아 published·draft 카드의 본문을 기존 유형·언어·identity 기준으로 검증해 수정해요. identity·knowledge_key·생성 이력·발행 시각은 유지해요. |
@@ -686,7 +688,7 @@ SSE는 `/api/conversations/messages/{id}/grammar-feedback/stream?token=<access_t
 
 관리자 웹은 `/admin/topics`, `/admin/snacks`, `/admin/users/{user_id}/purchases`에서 각 목록의 필터·이전/다음 페이지를 제공해요. 기존 모바일 주제 무작위 조회와 스낵 피드 조회는 변경하지 않아요.
 추천 주제 화면은 `ko→en`·`en→ko` 언어쌍 필터를 제공하고 발행 주차는 표시하지 않아요. 상세 버튼은 저장된 준비 카드의 세 방향 제목·설명과 각 질문·번역 3개를 펼쳐 보여줘요. 스낵 화면은 본문을 앱 팝업의 유형별 색상·표현·뜻·예문·번역 구성에 맞춘 카드로 표시해요. 두 화면은 기존 관리자 목록 API 응답을 사용해요.
-관리자 쓰기는 확인된 세션 쿠키와 `X-CSRF-Token`이 필요해요. 목록에서 받은 `version`이 최신 내용과 다르면 409, 없는 ID는 404, 입력 형식·주제 카드·스낵 본문이 유효하지 않으면 422예요. 스낵 쓰기는 기존 생성 작업과 같은 DB 잠금을 사용하며 잠금 충돌은 503이에요. 관리자 화면의 수정은 구조·언어·표현 일치를 검증하지만 생성 시의 LLM 의미·품질 심사를 다시 실행하지 않아요. 이미 기기에 저장된 주제 캐시·당일 스낵 스냅샷은 다음 갱신까지 이전 문구가 남을 수 있어요. Apple 구매 내역은 조회 전용이에요.
+관리자 쓰기는 확인된 세션 쿠키와 `X-CSRF-Token`이 필요해요. 목록에서 받은 `version`이 최신 내용과 다르면 409, 없는 ID는 404, 입력 형식·주제 카드·스낵 본문이 유효하지 않으면 422예요. 스낵 쓰기는 기존 생성 작업과 같은 DB 잠금을 사용하며 잠금 충돌은 503이에요. 관리자 화면의 수정은 구조·언어·표현 일치를 검증하지만 생성 시의 LLM 의미·품질 심사를 다시 실행하지 않아요. 이미 기기에 저장된 주제 캐시·당일 스낵 스냅샷은 다음 갱신까지 이전 문구가 남을 수 있어요. 스토어 구매 내역은 조회 전용이에요.
 
 `PUT /api/admin/users/{user_id}/manual-entitlement/`는 `{request_id: UUID, resource_kind: slots|turns, quantity: positive integer}`를 받아요. 같은 ID·내용은 중복 지급하지 않고 다른 내용은 409예요. `DELETE /api/admin/users/{user_id}/manual-entitlement/{grant_id}/`는 해당 수동 지급의 미사용분을 회수해요. `/manual-entitlement/history/`는 지급 수량·종류·생성·회수 시각을 페이지 조회해요. 회수로 기존 대화를 잠그거나 사용이 확정된 대화권을 돌려주지 않아요.
 

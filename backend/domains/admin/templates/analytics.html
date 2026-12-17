@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block page %}analytics{% endblock %}
+{% block title %}가입 대시보드 · tomatalk 관리자{% endblock %}
+{% block header_actions %}<button class="text-button" id="logout">로그아웃</button>{% endblock %}
+{% block content %}
+<div class="dashboard-heading"><h1>가입 대시보드</h1><p>게스트와 관리자 계정은 집계에서 제외해요.</p></div>
+<section class="panel analytics">
+  <div class="entitlement-grid">
+    <div class="entitlement-card"><span>전체 가입 회원</span><strong id="total-members">—</strong></div>
+    <div class="entitlement-card"><span>최근 7일 신규 가입 회원</span><strong id="new-members">—</strong><small>최근 168시간 동안 가입한 회원</small></div>
+    <div class="entitlement-card"><span>최근 7일 대화 회원</span><strong id="active-chat-members">—</strong><small>최근 168시간 동안 메시지를 한 번 이상 보낸 회원</small></div>
+  </div>
+  <h2>가입 기간별 현황</h2>
+  <form id="analytics-filters" class="date-filters">
+    <label>가입 시작일<input type="date" name="start"></label>
+    <label>가입 종료일<input type="date" name="end"></label>
+    <button class="button button-primary">조회</button>
+  </form>
+  <p id="analytics-status" role="status"></p>
+  <div id="analytics-results" hidden>
+    <div class="entitlement-grid">
+      {% for key, title in [('signups','신규 가입자'), ('conversation','7일 내 첫 대화 시작률'), ('purchase','7일 내 첫 구매 전환율')] %}
+      {% set tag = 'a' if key == 'signups' else 'div' %}
+      <{{ tag }} class="entitlement-card" id="metric-{{ key }}"><span>{{ title }}</span><strong></strong><small></small>{% if key == 'signups' %}<b class="list-link">가입 회원 보기 →</b>{% endif %}</{{ tag }}>
+      {% endfor %}
+    </div>
+    <p class="muted">전환율은 가입 후 168시간이 지난 회원 중 7일 안에 사용자 메시지를 남기거나 운영 구매가 지급된 비율이에요. 구매는 서버 기록 시각 기준이며 삭제된 계정·대화는 집계에서 빠질 수 있어요.</p>
+    <h2>일별 신규 가입자</h2>
+    <figure class="signup-figure">
+      <figcaption id="chart-scale"></figcaption>
+      <span id="signup-tooltip" role="tooltip" hidden></span>
+      <div id="signup-chart" tabindex="0" role="region" aria-label="날짜별 신규 가입 회원 수"></div>
+    </figure>
+  </div>
+</section>
+{% endblock %}

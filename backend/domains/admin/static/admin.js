@@ -33,12 +33,12 @@ function clearError(element) {
   element.hidden = true;
 }
 
-function formatTime(value) {
+function formatTime(value, dateOnly = false) {
   if (!value) return '기한 없음';
   const normalized = /(?:Z|[+-]\d\d:\d\d)$/.test(value) ? value : `${value}Z`;
   const date = new Date(normalized);
   return Number.isNaN(date.getTime()) ? '시각 확인 필요' : new Intl.DateTimeFormat('ko-KR', {
-    year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+    timeZone: 'Asia/Seoul', year: 'numeric', month: 'short', day: 'numeric', ...(dateOnly ? {} : {hour: '2-digit', minute: '2-digit'}),
   }).format(date);
 }
 
@@ -86,7 +86,7 @@ if (page === 'login') {
       });
       csrfToken = state.csrf_token;
       form.elements.code.value = '';
-      window.location.assign('/admin');
+      window.location.assign('/admin/analytics');
     } catch (cause) {
       showError(error, cause);
     } finally {
@@ -97,20 +97,37 @@ if (page === 'login') {
 
 if (page === 'dashboard') {
   const filters = document.getElementById('filters');
+  const initialFilters = new URLSearchParams(location.search);
+  for (const field of filters.elements) {
+    if (field.name && initialFilters.has(field.name)) field.value = initialFilters.get(field.name);
+  }
   const list = document.getElementById('user-list');
   const listError = document.getElementById('list-error');
   const detailError = document.getElementById('detail-error');
   const grantForm = document.getElementById('grant-form');
-  let offset = 0;
+  const limit = 20;
+  const requestedPage = Number(initialFilters.get('page'));
+  const offset = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? (requestedPage - 1) * limit : 0;
   let total = 0;
-  let selectedId = null;
+  const selectedId = initialFilters.get('user');
+  const listUrl = new URL(location.href);
+  listUrl.searchParams.delete('user');
+  listUrl.hash = '';
+  document.body.classList.toggle('user-detail-open', Boolean(selectedId));
+  const backLink = document.getElementById('back-to-users');
+  backLink.href = listUrl.pathname + listUrl.search;
+  if (selectedId) backLink.hash = 'member-' + selectedId;
+  function selectedUrl(id) {
+    const url = new URL(listUrl);
+    url.searchParams.set('user', id);
+    return url;
+  }
   let historyOffset = 0;
   let usersRequestId = 0;
   let detailRequestId = 0;
   let historyRequestId = 0;
   let mutationInFlight = false;
   let pendingGrant = null;
-  const limit = 20;
 
   function addText(parent, tag, value, className) {
     const element = document.createElement(tag);
@@ -126,21 +143,23 @@ if (page === 'dashboard') {
       addText(list, 'p', '조건에 맞는 사용자가 없어요.', 'empty');
     }
     for (const user of users) {
-      const row = document.createElement('button');
-      row.type = 'button';
+      const row = document.createElement('a');
+      row.id = 'member-' + user.id;
+      row.href = selectedUrl(user.id).href;
+      if (selectedId === user.id) row.setAttribute('aria-current', 'true');
       row.className = `user-row${selectedId === user.id ? ' selected' : ''}`;
       const person = document.createElement('span');
-      addText(person, 'strong', user.nickname || user.name || user.email);
-      addText(person, 'small', user.email);
+      addText(person, 'strong', user.nickname || user.name || user.email || '게스트');
+      addText(person, 'small', user.email || user.id);
+      addText(person, 'small', '가입 ' + formatTime(user.created_at, true));
+      addText(person, 'small', user.has_purchase ? '구매 있음' : '구매 없음', 'user-purchase');
       row.appendChild(person);
-      addText(row, 'span', user.is_admin ? 'ADMIN' : planName(user.effective.plan),
+      addText(row, 'span', user.is_admin ? 'ADMIN' : planName(user.is_guest ? 'guest' : 'member'),
         `plan-pill${user.is_admin ? ' admin' : ''}`);
       row.addEventListener('click', () => {
-        selectedId = user.id;
-        historyOffset = 0;
-        for (const item of list.querySelectorAll('.user-row')) item.classList.remove('selected');
-        row.classList.add('selected');
-        loadDetail();
+        sessionStorage.setItem('admin-list-position', JSON.stringify({
+          url: listUrl.href, top: list.scrollTop, pageY: window.scrollY,
+        }));
       });
       list.appendChild(row);
     }
@@ -152,8 +171,8 @@ if (page === 'dashboard') {
     clearError(listError);
     list.replaceChildren();
     addText(list, 'p', '사용자를 불러오는 중이에요.', 'empty');
-    const params = new URLSearchParams({ limit: String(limit), offset: String(requestedOffset) });
-    for (const key of ['q', 'is_admin']) {
+    const params = new URLSearchParams({ summary: 'true', limit: String(limit), offset: String(requestedOffset) });
+    for (const key of ['q', 'is_admin', 'is_guest', 'has_purchase', 'sort', 'start', 'end']) {
       const value = filters.elements[key].value.trim();
       if (value) params.set(key, value);
     }
@@ -162,6 +181,13 @@ if (page === 'dashboard') {
       if (requestId !== usersRequestId) return;
       total = data.total_count;
       renderUsers(data.results);
+      const saved = JSON.parse(sessionStorage.getItem('admin-list-position') || 'null');
+      if (saved?.url === listUrl.href) {
+        list.scrollTop = saved.top;
+        if (!selectedId) window.scrollTo(0, saved.pageY);
+      }
+      const anchor = document.getElementById(location.hash.slice(1));
+      if (anchor && list.contains(anchor)) anchor.focus({preventScroll: saved?.url === listUrl.href});
       document.getElementById('user-count').textContent = `${total}명`;
       document.getElementById('page-label').textContent = total ? `${requestedOffset + 1}–${Math.min(total, requestedOffset + limit)} / ${total}` : '0명';
       document.getElementById('prev-page').disabled = requestedOffset === 0;
@@ -171,15 +197,6 @@ if (page === 'dashboard') {
       list.replaceChildren();
       showError(listError, cause);
     }
-  }
-
-  function renderEntitlement(data) {
-    document.getElementById('effective-plan').textContent = data.effective.unlimited ? '무제한' : '대화창 슬롯 ' + data.effective.slot_limit + '개';
-    document.getElementById('effective-detail').textContent = '대화권 ' + (data.effective.remaining_turns ?? '∞') + '회';
-    document.getElementById('apple-plan').textContent = data.purchases.length + '건';
-    document.getElementById('apple-detail').textContent = data.purchases.map(p => p.transaction_id + ' · ' + p.product_id + ' · ' + p.status + ' · 지원 환불 검토 ' + (p.support_refund_eligible ? '가능' : '불가')).join('\n');
-    document.getElementById('manual-plan').textContent = '체험 대화권 ' + (data.effective.trial_turns ?? 0) + '회';
-    document.getElementById('manual-detail').textContent = '구매·수동 대화권 ' + (data.effective.paid_turns ?? 0) + '회';
   }
 
   function renderHistory(data) {
@@ -222,8 +239,23 @@ if (page === 'dashboard') {
     const requestId = ++historyRequestId;
     const userId = selectedId;
     const requestedOffset = historyOffset;
-    const data = await request(`/api/admin/users/${userId}/manual-entitlement/history/?limit=20&offset=${requestedOffset}`);
-    if (requestId === historyRequestId && selectedId === userId && historyOffset === requestedOffset) renderHistory(data);
+    const historyError = document.getElementById('history-error');
+    const retry = document.getElementById('history-retry');
+    clearError(historyError);
+    retry.hidden = true;
+    document.getElementById('history-list').textContent = '이력을 불러오는 중이에요.';
+    document.getElementById('history-page').textContent = '';
+    document.getElementById('history-prev').disabled = true;
+    document.getElementById('history-next').disabled = true;
+    try {
+      const data = await request(`/api/admin/users/${encodeURIComponent(userId)}/manual-entitlement/history/?limit=20&offset=${requestedOffset}`);
+      if (requestId === historyRequestId) renderHistory(data);
+    } catch (cause) {
+      if (requestId !== historyRequestId) return;
+      document.getElementById('history-list').replaceChildren();
+      showError(historyError, new Error('지급 이력을 불러오지 못했어요. ' + cause.message));
+      retry.hidden = false;
+    }
   }
 
   async function loadDetail() {
@@ -237,21 +269,23 @@ if (page === 'dashboard') {
     placeholder.hidden = false;
     content.hidden = true;
     try {
-      const [user, entitlement] = await Promise.all([
-        request(`/api/admin/users/${userId}/`),
-        request(`/api/admin/users/${userId}/entitlement/`),
-      ]);
+      const user = await request('/api/admin/users/' + encodeURIComponent(userId) + '/');
       if (requestId !== detailRequestId || selectedId !== userId) return;
-      document.getElementById('detail-title').textContent = user.nickname || user.name || user.email;
+      document.getElementById('detail-title').textContent = user.nickname || user.name || user.email || '게스트';
       document.getElementById('detail-email').textContent = user.email;
-      document.getElementById('detail-id').textContent = user.id;
-      document.getElementById('purchases-link').href = `/admin/users/${encodeURIComponent(user.id)}/purchases`;
+      document.getElementById('detail-id').textContent = '사용자 ID ' + user.id;
+      document.getElementById('detail-joined').textContent = '가입 ' + formatTime(user.created_at);
+      document.getElementById('purchases-link').href = '/admin/users/' + encodeURIComponent(user.id) + '/purchases' + location.search;
       document.getElementById('detail-admin').hidden = !user.is_admin;
-      renderEntitlement(entitlement);
-      await loadHistory();
-      if (requestId !== detailRequestId || selectedId !== userId) return;
+      document.getElementById('grant-controls').hidden = user.is_guest || user.is_admin;
+      document.getElementById('purchase-count').textContent = user.purchase_count + '건';
+      const effective = user.effective;
+      document.getElementById('remaining-turns').textContent = effective.unlimited ? '무제한'
+        : effective.remaining_turns == null ? '잔액 미제공' : effective.remaining_turns + '회';
+      document.getElementById('slot-limit').textContent = effective.unlimited ? '무제한' : effective.slot_limit + '개';
       placeholder.hidden = true;
       content.hidden = false;
+      await loadHistory();
     } catch (cause) {
       if (requestId === detailRequestId && selectedId === userId) {
         placeholder.textContent = '사용자를 불러오지 못했어요.';
@@ -260,14 +294,19 @@ if (page === 'dashboard') {
     }
   }
 
-  filters.addEventListener('submit', (event) => { event.preventDefault(); offset = 0; loadUsers(); });
   for (const field of filters.querySelectorAll('select')) {
-    field.addEventListener('change', () => { offset = 0; loadUsers(); });
+    field.addEventListener('change', () => filters.requestSubmit());
   }
-  document.getElementById('prev-page').addEventListener('click', () => { offset = Math.max(0, offset - limit); loadUsers(); });
-  document.getElementById('next-page').addEventListener('click', () => { offset += limit; loadUsers(); });
-  document.getElementById('history-prev').addEventListener('click', () => { historyOffset = Math.max(0, historyOffset - 20); loadHistory().catch((cause) => showError(detailError, cause)); });
-  document.getElementById('history-next').addEventListener('click', () => { historyOffset += 20; loadHistory().catch((cause) => showError(detailError, cause)); });
+  function changePage(nextOffset) {
+    const url = new URL(listUrl);
+    url.searchParams.set('page', String(1 + nextOffset / limit));
+    location.assign(url);
+  }
+  document.getElementById('prev-page').addEventListener('click', () => changePage(Math.max(0, offset - limit)));
+  document.getElementById('next-page').addEventListener('click', () => changePage(offset + limit));
+  document.getElementById('history-retry').addEventListener('click', loadHistory);
+  document.getElementById('history-prev').addEventListener('click', () => { historyOffset = Math.max(0, historyOffset - 20); loadHistory(); });
+  document.getElementById('history-next').addEventListener('click', () => { historyOffset += 20; loadHistory(); });
 
   function setMutationBusy(busy) {
     mutationInFlight = busy;
@@ -301,7 +340,14 @@ if (page === 'dashboard') {
   initializeSession().then((state) => {
     if (!state.verified) { window.location.assign('/admin'); return; }
     loadUsers();
+    if (selectedId) loadDetail();
   }).catch((cause) => showError(listError, cause));
+}
+
+if (page === 'purchases') {
+  const params = new URLSearchParams(location.search);
+  params.set('user', location.pathname.split('/')[3]);
+  document.getElementById('purchase-back').href = '/admin/users?' + params;
 }
 
 if (['topics', 'snacks', 'purchases'].includes(page)) {
@@ -323,14 +369,76 @@ if (['topics', 'snacks', 'purchases'].includes(page)) {
     return node;
   }
 
-  function editField(form, title, value, multiline = false) {
-    const label = line(form, 'label', title);
-    const field = document.createElement(multiline ? 'textarea' : 'input');
+  let fieldNumber = 0;
+  function editField(parent, title, value, options = {}) {
+    const label = line(parent, 'label', title);
+    const field = document.createElement(options.multiline ? 'textarea' : 'input');
     field.value = value ?? '';
-    field.required = true;
-    if (multiline) field.rows = 10;
-    label.appendChild(field);
+    field.required = !options.optional;
+    if (options.min) field.minLength = options.min;
+    if (options.max) field.maxLength = options.max;
+    if (options.multiline) field.rows = 2;
+    label.append(field);
+    const feedback = line(parent, 'small', '', 'error');
+    feedback.id = 'field-error-' + ++fieldNumber;
+    feedback.hidden = true;
+    field.setAttribute('aria-describedby', feedback.id);
+    field.addEventListener('invalid', () => {
+      feedback.textContent = field.validationMessage;
+      feedback.hidden = false;
+      field.setAttribute('aria-invalid', 'true');
+    });
+    field.addEventListener('input', () => {
+      feedback.hidden = true;
+      field.removeAttribute('aria-invalid');
+    });
     return field;
+  }
+
+  function boundField(parent, object, key, title, options) {
+    const field = editField(parent, title, object[key], options);
+    field.addEventListener('input', () => {
+      if (!field.required && !field.value.trim()) delete object[key];
+      else object[key] = field.value;
+    });
+    return field;
+  }
+
+  function topicFields(form, card) {
+    boundField(form, card, 'summary', '준비 카드 요약', {min: 8, max: 1000, multiline: true});
+    for (const direction of card.directions) {
+      const group = line(form, 'fieldset', '');
+      const names = {CASUAL_CHAT: '자유 대화', DEBATE: '토론', EXPLANATION_PRACTICE: '설명 연습'};
+      line(group, 'legend', names[direction.direction] || direction.direction);
+      boundField(group, direction, 'title', '방향 제목', {min: 2, max: 100});
+      boundField(group, direction, 'description', '방향 설명', {min: 2, max: 300, multiline: true});
+      for (const [index] of direction.first_questions.entries()) {
+        const question = boundField(group, direction.first_questions, index, '질문 ' + (index + 1), {min: 8, max: 180});
+        question.pattern = '.*[?？]';
+        question.title = '물음표로 끝나는 질문을 입력해 주세요.';
+        boundField(group, direction.first_question_translations, index, '질문 ' + (index + 1) + ' 번역', {min: 2, max: 300});
+      }
+    }
+  }
+
+  function snackFields(form, payload) {
+    const labels = {meaning: '뜻', label: '구분', situation: '상황', usage: '쓰임',
+      literal_meaning: '직역', example: '예문', example_translation: '예문 번역'};
+    function addFields(parent, entry) {
+      for (const [key, title] of Object.entries(labels)) {
+        if (!(key in entry) && !(key === 'example_translation' && 'example' in entry)) continue;
+        const example = key.startsWith('example');
+        boundField(parent, entry, key, title, {max: example ? 240 : key === 'label' ? 48 : 160,
+          optional: key === 'example_translation', multiline: example});
+      }
+    }
+    if (payload.headword || payload.expression) line(form, 'strong', payload.headword || payload.expression);
+    addFields(form, payload);
+    for (const entry of payload.items || []) {
+      const group = line(form, 'fieldset', '');
+      line(group, 'legend', entry.expression);
+      addFields(group, entry);
+    }
   }
 
   function addEditActions(row, item) {
@@ -340,7 +448,7 @@ if (['topics', 'snacks', 'purchases'].includes(page)) {
     const actions = line(row, 'div', '', 'catalog-actions');
     const edit = line(actions, 'button', '수정', 'text-button');
     edit.type = 'button';
-    const archive = line(actions, 'button', '삭제(보관)', 'text-button danger-text');
+    const archive = line(actions, 'button', '보관', 'text-button danger-text');
     archive.type = 'button';
     const endpoint = `/api/admin/catalog/${page}/${encodeURIComponent(item.id)}/`;
     edit.addEventListener('click', () => {
@@ -348,35 +456,42 @@ if (['topics', 'snacks', 'purchases'].includes(page)) {
       edit.disabled = true;
       const form = line(row, 'form', '', 'catalog-edit');
       const main = editField(form, page === 'topics' ? '주제 문구' : '지식 요약',
-        page === 'topics' ? item.text : item.knowledge_summary);
+        page === 'topics' ? item.text : item.knowledge_summary, page === 'topics' ? {min: 8, max: 90} : {max: 240});
       const legacyQuestion = page === 'topics' && !item.prep_card
         ? editField(form, '첫 질문', item.first_question) : null;
       if (page === 'topics' && item.prep_card) {
         line(form, 'p', '주제 문구를 바꾸면 준비 카드도 함께 수정해 주세요. 첫 질문은 카드에서 자동으로 정해져요.', 'muted');
       }
       if (page === 'snacks') line(form, 'p', '지식 식별자와 표현은 유지해요. 본문의 설명·예문을 수정할 수 있어요.', 'muted');
-      const jsonField = page === 'topics' && item.prep_card
-        ? editField(form, '준비 카드 JSON', JSON.stringify(item.prep_card, null, 2), true)
-        : page === 'snacks' ? editField(form, '본문 JSON', JSON.stringify(item.payload, null, 2), true) : null;
+      const prepared = structuredClone(page === 'topics' ? item.prep_card : item.payload);
+      if (page === 'snacks') snackFields(form, prepared);
+      else if (prepared) topicFields(form, prepared);
+      const formError = line(form, 'p', '', 'error');
+      formError.setAttribute('role', 'alert');
+      formError.hidden = true;
+      main.focus();
       const save = line(form, 'button', '저장', 'button button-primary');
       save.type = 'submit';
       const cancel = line(form, 'button', '취소', 'text-button');
       cancel.type = 'button';
-      cancel.addEventListener('click', () => { form.remove(); edit.disabled = false; });
+      cancel.addEventListener('click', () => { form.remove(); edit.disabled = false; edit.focus(); });
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
-        clearError(error);
-        let parsed = null;
-        try { if (jsonField) parsed = JSON.parse(jsonField.value); }
-        catch { showError(error, new Error('JSON 형식을 확인해 주세요.')); return; }
+        clearError(formError);
         const body = page === 'topics'
           ? {expected_version: item.version, text: main.value,
-             first_question: legacyQuestion?.value ?? null, prep_card: item.prep_card ? parsed : null}
-          : {expected_version: item.version, knowledge_summary: main.value, payload: parsed};
+             first_question: legacyQuestion?.value ?? null, prep_card: prepared}
+          : {expected_version: item.version, knowledge_summary: main.value, payload: prepared};
         save.disabled = true;
         cancel.disabled = true;
         try { await write(endpoint, 'PATCH', body); await loadCatalog(); }
-        catch (cause) { showError(error, cause); save.disabled = false; cancel.disabled = false; }
+        catch (cause) {
+          const message = {invalid_prepared_card: '요약 길이와 모국어 표기를 확인해 주세요.',
+            invalid_prepared_directions: '방향 설명과 질문의 언어, 질문 중복 및 번역을 확인해 주세요.'}[cause.message];
+          showError(formError, message ? new Error(message) : cause);
+          save.disabled = false;
+          cancel.disabled = false;
+        }
       });
     });
     archive.addEventListener('click', async () => {
@@ -506,12 +621,13 @@ if (['topics', 'snacks', 'purchases'].includes(page)) {
     } else if (page === 'snacks') {
       row.classList.add('snack-row');
       line(row, 'strong', item.knowledge_summary);
-      line(row, 'small', `${item.content_language} · ${item.content_type} · ${item.status} · 생성 ${formatTime(item.created_at)}`);
+      const optionText = (name, value) => Array.from(filters.elements[name].options).find(option => option.value === value)?.text || value;
+      line(row, 'small', `${optionText('content_language', item.content_language)} · ${optionText('content_type', item.content_type)} · ${optionText('status', item.status)} · 생성 ${formatTime(item.created_at)}`);
       if (item.published_at) line(row, 'small', `발행 ${formatTime(item.published_at)}`);
       addSnackPreview(row, item);
     } else {
       line(row, 'strong', `${item.resource_kind === 'slots' ? '대화창 슬롯' : '대화권'} ${item.quantity}${item.resource_kind === 'slots' ? '개' : '회'} · ${item.status}`);
-      line(row, 'small', `${item.product_id} · ${item.environment} · 구매 ${formatTime(item.created_at)}`);
+      line(row, 'small', `${item.provider} · ${item.product_id} · ${({Production: '운영', Sandbox: '테스트'})[item.environment] || item.environment} · 서버 기록 ${formatTime(item.created_at)}`);
       line(row, 'small', `거래 ID ${item.transaction_id}`);
       line(row, 'small', `첫 사용 ${item.first_used_at ? formatTime(item.first_used_at) : '없음'} · 지원 환불 검토 ${item.support_refund_eligible ? '가능' : '불가'}`);
     }
@@ -551,10 +667,11 @@ if (['topics', 'snacks', 'purchases'].includes(page)) {
       if (!data.results.length) line(list, 'p', '표시할 항목이 없어요.', 'empty');
       for (const item of data.results) list.appendChild(rowFor(item));
       if (page === 'purchases') {
+        document.getElementById('purchase-total').textContent = `전체 거래 ${data.total_count}건 · 테스트 포함`;
         document.getElementById('purchase-user').textContent = `사용자 ID ${data.user_id}`;
         const effective = data.effective;
         document.getElementById('purchase-balance').textContent = effective.unlimited ? '무제한 계정'
-          : `현재 대화창 슬롯 ${effective.slot_limit}개 · 대화권 ${effective.remaining_turns}회`;
+          : `현재 대화창 슬롯 ${effective.slot_limit}개 · 대화권 ${effective.remaining_turns == null ? '잔액 미제공' : effective.remaining_turns + '회'}`;
       }
       const total = data.total_count;
       label.textContent = total ? `${currentOffset + 1}–${Math.min(currentOffset + limit, total)} / ${total}` : '0건';
@@ -571,4 +688,123 @@ if (['topics', 'snacks', 'purchases'].includes(page)) {
   previous.addEventListener('click', () => { offset = Math.max(0, offset - limit); loadCatalog(); });
   next.addEventListener('click', () => { offset += limit; loadCatalog(); });
   initializeSession().then(loadCatalog).catch((cause) => showError(error, cause));
+}
+
+if (page === 'analytics') {
+  const form = document.getElementById('analytics-filters');
+  const results = document.getElementById('analytics-results');
+  const status = document.getElementById('analytics-status');
+  let latestRequest = 0;
+
+  const chart = document.getElementById('signup-chart');
+  const tooltip = document.getElementById('signup-tooltip');
+  let activeDay = null;
+
+  function hideTooltip() {
+    tooltip.hidden = true;
+    chart.removeAttribute('aria-describedby');
+    activeDay = null;
+  }
+
+  function showTooltip(column) {
+    activeDay = column;
+    tooltip.textContent = column.getAttribute('aria-label');
+    tooltip.hidden = false;
+    chart.setAttribute('aria-describedby', tooltip.id);
+    const bounds = chart.getBoundingClientRect();
+    const day = column.getBoundingClientRect();
+    const center = day.left - bounds.left + day.width / 2;
+    tooltip.style.left = Math.max(0, Math.min(center - tooltip.offsetWidth / 2, bounds.width - tooltip.offsetWidth)) + 'px';
+  }
+
+  chart.addEventListener('pointerover', event => {
+    const column = event.target.closest('.chart-day');
+    if (column) showTooltip(column);
+  });
+  chart.addEventListener('click', event => {
+    const column = event.target.closest('.chart-day');
+    if (column) showTooltip(column);
+  });
+  chart.addEventListener('pointerleave', hideTooltip);
+  chart.addEventListener('blur', hideTooltip);
+  chart.addEventListener('scroll', () => {
+    if (!activeDay) return;
+    const bounds = chart.getBoundingClientRect();
+    const day = activeDay.getBoundingClientRect();
+    if (day.right <= bounds.left || day.left >= bounds.right) hideTooltip();
+    else showTooltip(activeDay);
+  });
+  chart.addEventListener('keydown', event => {
+    if (event.key === 'Escape') hideTooltip();
+    if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || !chart.firstElementChild) return;
+    event.preventDefault();
+    const column = activeDay
+      ? (event.key === 'ArrowRight' ? activeDay.nextElementSibling : activeDay.previousElementSibling) || activeDay
+      : chart.firstElementChild;
+    column.scrollIntoView({block: 'nearest', inline: 'nearest'});
+    showTooltip(column);
+  });
+
+  async function loadAnalytics() {
+    const requestId = ++latestRequest;
+    hideTooltip();
+    results.hidden = true;
+    status.textContent = '집계 중이에요.';
+    const params = new URLSearchParams();
+    for (const [name, value] of new FormData(form)) {
+      if (value) params.set(name, value);
+    }
+    try {
+      const data = await request('/api/admin/users/analytics/?' + params);
+      if (requestId !== latestRequest) return;
+      document.getElementById('total-members').textContent = data.total_members.toLocaleString('ko-KR') + '명';
+      document.getElementById('new-members').textContent = data.new_members_7d.toLocaleString('ko-KR') + '명';
+      document.getElementById('active-chat-members').textContent = data.active_chat_members_7d.toLocaleString('ko-KR') + '명';
+      form.elements.start.value = data.start;
+      form.elements.end.value = data.end;
+      for (const key of ['signups', 'conversation', 'purchase']) {
+        const card = document.getElementById('metric-' + key);
+        const value = card.querySelector('strong');
+        const detail = card.querySelector('small');
+        if (key === 'signups') {
+          card.href = '/admin/users?' + new URLSearchParams({ start: data.start, end: data.end, is_admin: 'false', is_guest: 'false' });
+          const delta = data.signups - data.previous;
+          value.textContent = data.signups + '명';
+          detail.textContent = '직전 동일 기간 대비 ' + (delta > 0 ? '+' : '') + delta + '명';
+        } else {
+          value.textContent = data.eligible ? (100 * data[key] / data.eligible).toFixed(1) + '%' : '집계 대기';
+          detail.textContent = data[key] + '명 / ' + data.eligible + '명';
+        }
+      }
+      const peak = data.daily.reduce((max, day) => Math.max(max, day.count), 0);
+      const bars = document.createDocumentFragment();
+      for (const [index, day] of data.daily.entries()) {
+        const column = document.createElement('div');
+        column.className = 'chart-day';
+        column.setAttribute('aria-label', day.date + ' · 가입자 ' + day.count + '명');
+        const bar = document.createElement('i');
+        bar.style.height = (peak ? 100 * day.count / peak : 0) + '%';
+        column.setAttribute('role', 'img');
+        const plot = document.createElement('div');
+        plot.className = 'chart-plot';
+        plot.append(bar);
+        column.append(plot);
+        if (index % 15 === 0) {
+          const date = document.createElement('time');
+          date.dateTime = day.date;
+          date.textContent = day.date.slice(5).replace('-', '/');
+          column.append(date);
+        }
+        bars.append(column);
+      }
+      document.getElementById('signup-chart').replaceChildren(bars);
+      document.getElementById('chart-scale').textContent = '일 최대 ' + peak + '명';
+      status.textContent = '';
+      results.hidden = false;
+    } catch (error) {
+      if (requestId === latestRequest) status.textContent = error.message;
+    }
+  }
+  form.addEventListener('submit', event => { event.preventDefault(); loadAnalytics(); });
+  loadAnalytics();
 }

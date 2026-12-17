@@ -4,7 +4,7 @@
 {% block header_actions %}<button class="text-button" id="logout">로그아웃</button>{% endblock %}
 {% block content %}
 <div class="dashboard-heading">
-  <div><div class="eyebrow">ADMIN CONSOLE</div><h1>사용자 권한 관리</h1><p>계정의 대화창 슬롯과 대화권 잔액을 확인하고 지급·미사용분 회수를 처리해요.</p></div>
+  <div><h1>사용자 권한 관리</h1><p>계정의 대화창 슬롯과 대화권 잔액을 확인하고 지급·미사용분 회수를 처리해요.</p></div>
 </div>
 <div class="workspace">
   <section class="panel users-panel" aria-labelledby="users-title">
@@ -13,33 +13,41 @@
       <label class="search-label" for="user-query">이메일·닉네임·사용자 ID</label>
       <div class="search-row"><input id="user-query" name="q" type="search" placeholder="사용자 검색"><button class="button button-primary" type="submit">검색</button></div>
       <div class="filter-row">
-        <label>계정<select name="is_admin"><option value="">전체</option><option value="false">일반</option><option value="true">관리자</option></select></label>
+        <label>계정<select name="is_admin"><option value="">전체</option><option value="false" selected>일반</option><option value="true">관리자</option></select></label>
+        <label>게스트<select name="is_guest"><option value="false">제외</option><option value="">포함</option><option value="true">게스트만</option></select></label>
+        <label>구매유무<select name="has_purchase"><option value="">전체</option><option value="true">있음</option><option value="false">없음</option></select></label>
+        <label>가입일 순서<select name="sort"><option value="newest">최신순</option><option value="oldest">오래된순</option></select></label>
       </div>
+      <div class="date-filters"><label>가입 시작일<input type="date" name="start"></label><label>가입 종료일<input type="date" name="end"></label></div>
     </form>
     <p id="list-error" class="error" role="alert" hidden></p>
     <div id="user-list" class="user-list" aria-live="polite"></div>
     <div class="pager"><button id="prev-page" class="text-button" disabled>이전</button><span id="page-label"></span><button id="next-page" class="text-button" disabled>다음</button></div>
   </section>
   <section class="panel detail-panel" aria-labelledby="detail-title">
+    <a id="back-to-users" class="text-button" href="/admin/users">← 사용자 목록</a>
     <div id="detail-placeholder" class="placeholder">사용자를 선택하면 권한 상세가 표시돼요.</div>
     <p id="detail-error" class="error" role="alert" hidden></p>
     <div id="detail-content" hidden>
-      <div class="panel-heading"><div><div class="eyebrow">USER DETAIL</div><h2 id="detail-title"></h2></div><span id="detail-admin" class="badge" hidden>관리자</span></div>
+      <div class="panel-heading"><div><h2 id="detail-title"></h2></div><span id="detail-admin" class="badge" hidden>관리자</span></div>
       <p id="detail-email" class="muted"></p>
-      <p id="detail-id" class="mono muted"></p>
-      <p class="detail-link"><a id="purchases-link" class="button button-primary" href="#">구매 내역 보기</a></p>
+      <p id="detail-joined" class="muted"></p>
       <div class="entitlement-grid">
-        <div class="entitlement-card effective"><span>현재 적용 권한</span><strong id="effective-plan">—</strong><small id="effective-detail"></small></div>
-        <div class="entitlement-card"><span>Apple 구매</span><strong id="apple-plan">—</strong><small id="apple-detail"></small></div>
-        <div class="entitlement-card"><span>대화권 잔액</span><strong id="manual-plan">—</strong><small id="manual-detail"></small></div>
+        <a id="purchases-link" class="entitlement-card" href="#"><span>실구매 건수</span><strong id="purchase-count"></strong><small>구매 내역 보기 →</small></a>
+        <div class="entitlement-card"><span>남은 대화권</span><strong id="remaining-turns"></strong></div>
+        <div class="entitlement-card"><span>대화창 슬롯</span><strong id="slot-limit"></strong></div>
       </div>
-      <div class="section-heading"><h3>수동 권한 설정</h3><p>Apple 구매 기록은 변경되지 않아요.</p></div>
+      <p id="detail-id" class="mono muted"></p>
+      <details id="grant-controls"><summary>권한 지급</summary>
       <form id="grant-form" class="grant-form">
         <label>지급 종류<select name="resource_kind" required><option value="slots">대화창 슬롯</option><option value="turns">대화권</option></select></label>
         <label>수량<input name="quantity" type="number" min="1" step="1" value="1" required></label>
-        <div class="form-actions"><button class="button button-primary" type="submit">권한 저장</button></div>
+        <div class="form-actions"><button class="button button-primary" type="submit">지급하기</button></div>
       </form>
+      </details>
       <div class="section-heading"><h3>부여 이력</h3></div>
+      <p id="history-error" class="error" role="alert" hidden></p>
+      <button type="button" id="history-retry" class="text-button" hidden>지급 이력 다시 시도</button>
       <div id="history-list" class="history-list"></div>
       <div class="pager"><button id="history-prev" class="text-button" disabled>이전</button><span id="history-page"></span><button id="history-next" class="text-button" disabled>다음</button></div>
     </div>
