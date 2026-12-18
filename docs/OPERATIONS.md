@@ -384,7 +384,7 @@ GROUP BY role;
 
 `20261202_0001`은 기존 Apple 지급에 `provider=apple` 기본값을 추가하고 Google 계정 매핑·소비 작업·환불 cursor를 만들어요. 먼저 격리 DB에서 `uv run alembic upgrade head`를 검증해요. Google 데이터가 생긴 뒤 downgrade는 거부해요. 앱은 먼저 서버 잔액을 확정하고 서버가 consume하므로 기존 Apple 클라이언트는 그대로 동작해요.
 
-1. Play Console에 동일한 다섯 일회성 상품을 등록하고 Android Publisher 서비스 계정에 앱 구매 조회·소비 권한을 부여해요. JSON은 `GOOGLE_PLAY_CREDENTIALS_FILE` 경로에 읽기 전용으로 주입해요. Compose 실행 시 별도 override의 `services.api.volumes`에 서버 파일 → 컨테이너 경로 bind mount를 추가해야 해요. 키를 이미지·앱·Git에 넣지 않아요.
+1. Play Console에 동일한 다섯 일회성 상품을 등록하고 Android Publisher 서비스 계정에 앱 구매 조회·소비 권한을 부여해요. Compose로 api를 생성하기 전에 서버의 `/etc/curitalk/secrets/google-play.json`에 서비스 계정 JSON을 보관해요. 다른 서버 경로를 사용하면 Compose 프로젝트의 `.env`에서 `GOOGLE_PLAY_KEY_HOST_FILE`을 지정해요. api 컨테이너는 이 파일을 `/run/secrets/google-play.json`으로 읽기 전용 마운트해요.
 2. RTDN Pub/Sub push 주소는 `/api/billing/google/notifications/`예요. push OIDC 서비스 계정·audience를 ENVIRONMENT 문서와 맞추고 미인증 요청 401, 일시 실패 503 재전송을 확인해요.
 3. `backend/`에서 `uv run python -m scripts.reconcile_google_play_purchases`를 실행해요. 배포 후 서버 scheduler에서 5분마다 실행하고 종료 코드 1·pending_failures 증가를 경보로 연결해요. 이 작업은 실제 Google API와 운영 DB를 사용하므로 로컬 테스트 단계에서는 실행하지 않아요. 컨테이너에서는 자격 증명을 마운트한 api에 `docker compose exec -T api python -m scripts.reconcile_google_play_purchases`를 사용할 수 있어요.
 4. 소비 재시도는 최대 1시간 간격으로 늘어나며 암호화 토큰을 완료까지 보존해요. Voided Purchases는 최대 최근 30일, 마지막 성공 시각에서 1시간 겹쳐 조회하고 모든 페이지를 마친 뒤에만 cursor를 전진해요. 30일 이상 장애가 지속되면 Console 환불 기록과 수동 대조가 필요해요.

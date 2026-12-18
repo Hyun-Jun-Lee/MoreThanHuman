@@ -13,7 +13,14 @@ services:
       DEBUG: "false"
       AUTO_CREATE_TABLES: "false"
       AUDIO_CACHE_DIR: /var/lib/curitalk/audio
+      GOOGLE_PLAY_CREDENTIALS_FILE: /run/secrets/google-play.json
     volumes:
+      - type: bind
+        source: ${GOOGLE_PLAY_KEY_HOST_FILE:-/etc/curitalk/secrets/google-play.json}
+        target: /run/secrets/google-play.json
+        read_only: true
+        bind:
+          create_host_path: false
       - type: bind
         source: ${CURITALK_AUDIO_HOST_DIR:-/var/lib/curitalk/audio}
         target: /var/lib/curitalk/audio

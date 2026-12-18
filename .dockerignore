@@ -1,4 +1,6 @@
 .git
+tomatalk_service_key.json
+tomatalk_server_key.json
 .agent
 .claude
 .compound-engineering

@@ -148,7 +148,8 @@ Compose의 `environment`는 API와 생성 컨테이너에서 ENV=prod, DEBUG=fal
 | 이름 | 필수 여부 | 기본값 | 용도 |
 |---|---|---|---|
 | `GOOGLE_PLAY_PACKAGE_NAME` | Play 사용 시 | `com.morethanhuman.curitalk` | Publisher API 조회·RTDN 대상 패키지 |
-| `GOOGLE_PLAY_CREDENTIALS_FILE` | Play 사용 시 | 빈 값 | Android Publisher 권한 서비스 계정 JSON의 서버 파일 경로. 컨테이너에는 읽기 전용으로 마운트해요 |
+| `GOOGLE_PLAY_CREDENTIALS_FILE` | Play 사용 시 | Compose에서 `/run/secrets/google-play.json` | API 프로세스가 읽는 서비스 계정 JSON 경로 |
+| `GOOGLE_PLAY_KEY_HOST_FILE` | Compose 경로 변경 시 | `/etc/curitalk/secrets/google-play.json` | 호스트의 키 파일 경로. Compose 프로젝트의 `.env` 또는 셸 환경에서 지정해요 |
 | `GOOGLE_PLAY_PUBSUB_AUDIENCE` | RTDN 사용 시 | 빈 값 | Pub/Sub push OIDC 토큰의 정확한 audience |
 | `GOOGLE_PLAY_PUBSUB_SERVICE_ACCOUNT` | RTDN 사용 시 | 빈 값 | 검증할 push 서비스 계정 이메일. Google 서명·audience·email_verified도 함께 검사해요 |
 

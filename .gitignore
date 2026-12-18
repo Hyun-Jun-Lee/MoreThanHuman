@@ -55,6 +55,8 @@ uv.lock
 .python-version
 
 # Project specific
+/tomatalk_service_key.json
+/tomatalk_server_key.json
 web_example.html
 explan_diff_htmls/
 deploy/nginx/auth/docs.htpasswd
