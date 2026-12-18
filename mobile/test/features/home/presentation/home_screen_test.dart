@@ -3,6 +3,8 @@ import 'package:curitalk/core/storage/snack_widget_bridge.dart';
 import 'package:curitalk/core/notifications/ios_badge_bridge.dart';
 import 'package:curitalk/core/notifications/badge_sync_controller.dart';
 import 'dart:async';
+import 'package:curitalk/app/router/app_router.dart';
+import 'package:go_router/go_router.dart';
 import 'dart:convert';
 import 'package:curitalk/features/profile/presentation/profile_screen.dart';
 
@@ -117,36 +119,52 @@ void main() {
     expect(find.byKey(const ValueKey('unread-reply-badge')), findsNothing);
   });
 
-  for (final plan in <String>['free', 'advance', 'plus']) {
-    testWidgets('iOS profile shows $plan beside subscription details', (
-      WidgetTester tester,
-    ) async {
+  testWidgets(
+    'profile store shows both balances and opens from the values',
+    (tester) async {
       tester.view.physicalSize = const Size(320, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
+      final router = GoRouter(
+        routes: [
+          GoRoute(path: '/', builder: (_, _) => const ProfileScreen()),
+          GoRoute(
+            path: AppRoute.paywall,
+            builder: (_, _) => const Scaffold(body: Text('Store destination')),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
       await tester.pumpWidget(
         _homeApp(
-          profile: true,
+          profileRouter: router,
           locale: const Locale('ko'),
-          platform: TargetPlatform.iOS,
-          billingPlan: plan,
+          billingPlan: 'member',
         ),
       );
       await tester.pumpAndSettle();
-
-      expect(find.text('10'), findsOneWidget);
-      expect(find.text('대화권 10회 · 대화창 슬롯 1개'), findsOneWidget);
-      expect(find.text('현재 계정 잔액'), findsOneWidget);
-      expect(find.text('잔액과 상품 보기'), findsOneWidget);
-      expect(find.text('대화 상점'), findsNothing);
+      final credits = find.text('남은 대화권');
+      final slots = find.text('대화창 슬롯');
+      expect(find.text('대화 상점'), findsOneWidget);
+      expect(find.text('10회'), findsOneWidget);
+      expect(find.text('총 1개'), findsOneWidget);
+      expect(tester.getTopLeft(credits).dy, tester.getTopLeft(slots).dy);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
       expect(
-        tester
-            .getSize(find.byKey(const ValueKey('profile-plan-action')))
-            .height,
-        greaterThanOrEqualTo(64),
+        tester.getTopLeft(slots).dy,
+        greaterThan(tester.getBottomLeft(find.text('10회')).dy),
       );
-    });
-  }
+      await tester.tap(find.text('총 1개'));
+      await tester.pumpAndSettle();
+      expect(find.text('Store destination'), findsOneWidget);
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.iOS,
+      TargetPlatform.android,
+    }),
+  );
 
   testWidgets('English profile uses sentence learning-language actions', (
     WidgetTester tester,
@@ -161,13 +179,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('10'), findsOneWidget);
-    expect(
-      find.text('10 conversation credits · 1 conversation slot'),
-      findsOneWidget,
-    );
-    expect(find.text('Account balance'), findsOneWidget);
-    expect(find.text('Balance and products'), findsOneWidget);
-    expect(find.text('Conversation store'), findsNothing);
+    expect(find.text('1 total'), findsOneWidget);
+    expect(find.text('Credits remaining'), findsOneWidget);
+    expect(find.text('Conversation slots'), findsOneWidget);
+    expect(find.text('Conversation store'), findsOneWidget);
     expect(find.text('Learn English in Korean'), findsOneWidget);
     expect(find.text('Learn Korean in English'), findsOneWidget);
     expect(find.text('SHOW MORE'), findsNothing);
@@ -197,10 +212,7 @@ void main() {
     );
     expect(find.text('Please wait a moment.'), findsOneWidget);
     expect(find.text('10'), findsNothing);
-    expect(
-      find.text('10 conversation credits · 1 conversation slot'),
-      findsNothing,
-    );
+    expect(find.text('1 total'), findsNothing);
 
     entitlement.complete(
       const BillingEntitlement(
@@ -211,10 +223,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(
-      find.text('15 conversation credits · 2 conversation slots'),
-      findsOneWidget,
-    );
+    expect(find.text('2 total'), findsOneWidget);
     expect(find.text('Checking your balance.'), findsNothing);
     expect(
       find.byKey(const ValueKey('profile-subscription-loading')),
@@ -250,10 +259,7 @@ void main() {
       findsNothing,
     );
     expect(find.text('10'), findsNothing);
-    expect(
-      find.text('10 conversation credits · 1 conversation slot'),
-      findsNothing,
-    );
+    expect(find.text('1 total'), findsNothing);
 
     final container = ProviderScope.containerOf(
       tester.element(find.byType(ProfileScreen)),
@@ -277,76 +283,63 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(
-      find.text('10 conversation credits · 1 conversation slot'),
-      findsOneWidget,
-    );
+    expect(find.text('1 total'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('profile-subscription-loading')),
       findsNothing,
     );
   });
 
-  testWidgets(
-    'profile hides an old 10 conversation credits · 1 conversation slot during a failed recheck',
-    (WidgetTester tester) async {
-      final nextEntitlement = Completer<BillingEntitlement>();
-      var reads = 0;
-      await tester.pumpWidget(
-        _homeApp(
-          profile: true,
-          platform: TargetPlatform.iOS,
-          billingGetter: () {
-            reads += 1;
-            return reads == 1
-                ? const BillingEntitlement(
-                    plan: 'member',
-                    status: 'active',
-                    remainingTurns: 10,
-                    slotLimit: 1,
-                  )
-                : nextEntitlement.future;
-          },
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(
-        find.text('10 conversation credits · 1 conversation slot'),
-        findsOneWidget,
-      );
+  testWidgets('profile hides stale balances during a failed recheck', (
+    WidgetTester tester,
+  ) async {
+    final nextEntitlement = Completer<BillingEntitlement>();
+    var reads = 0;
+    await tester.pumpWidget(
+      _homeApp(
+        profile: true,
+        platform: TargetPlatform.iOS,
+        billingGetter: () {
+          reads += 1;
+          return reads == 1
+              ? const BillingEntitlement(
+                  plan: 'member',
+                  status: 'active',
+                  remainingTurns: 10,
+                  slotLimit: 1,
+                )
+              : nextEntitlement.future;
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('1 total'), findsOneWidget);
 
-      final container = ProviderScope.containerOf(
-        tester.element(find.byType(ProfileScreen)),
-        listen: false,
-      );
-      container.invalidate(billingEntitlementProvider);
-      await tester.pump();
-      await tester.pump();
-      expect(reads, 2);
-      expect(container.read(billingEntitlementProvider).isLoading, isTrue);
-      expect(find.text('Checking your balance.'), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('profile-subscription-loading')),
-        findsOneWidget,
-      );
-      expect(
-        find.text('10 conversation credits · 1 conversation slot'),
-        findsNothing,
-      );
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ProfileScreen)),
+      listen: false,
+    );
+    container.invalidate(billingEntitlementProvider);
+    await tester.pump();
+    await tester.pump();
+    expect(reads, 2);
+    expect(container.read(billingEntitlementProvider).isLoading, isTrue);
+    expect(find.text('Checking your balance.'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('profile-subscription-loading')),
+      findsOneWidget,
+    );
+    expect(find.text('1 total'), findsNothing);
 
-      nextEntitlement.completeError(StateError('Subscription unavailable'));
-      await tester.pumpAndSettle();
-      expect(find.text('Could not check your balance.'), findsOneWidget);
-      expect(
-        find.text('10 conversation credits · 1 conversation slot'),
-        findsNothing,
-      );
-      expect(
-        find.byKey(const ValueKey('profile-subscription-loading')),
-        findsNothing,
-      );
-    },
-  );
+    nextEntitlement.completeError(StateError('Subscription unavailable'));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not check your balance.'), findsOneWidget);
+    expect(find.text('1 total'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('profile-subscription-loading')),
+      findsNothing,
+    );
+  });
 
   testWidgets('pulling down profile reloads account and subscription', (
     WidgetTester tester,
@@ -375,10 +368,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Learner Kim'), findsOneWidget);
-    expect(
-      find.text('10 conversation credits · 1 conversation slot'),
-      findsOneWidget,
-    );
+    expect(find.text('1 total'), findsOneWidget);
 
     authRepository.nickname = 'Updated Learner';
     plan = 'advance';
@@ -389,10 +379,7 @@ void main() {
     expect(authRepository.bootstrapReads, 1);
     expect(entitlementReads, 2);
     expect(find.text('Updated Learner'), findsOneWidget);
-    expect(
-      find.text('15 conversation credits · 2 conversation slots'),
-      findsOneWidget,
-    );
+    expect(find.text('2 total'), findsOneWidget);
   });
 
   testWidgets('home delegates navigation to the shared shell', (tester) async {
@@ -1430,6 +1417,7 @@ const WeeklyTopics _publishedTopics = WeeklyTopics(
 );
 Widget _homeApp({
   bool profile = false,
+  GoRouter? profileRouter,
   IOSBadgeBridge? badgeBridge,
   Locale locale = const Locale('en'),
   TargetPlatform? platform,
@@ -1531,7 +1519,9 @@ Widget _homeApp({
         GlobalCupertinoLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
       ],
-      home: profile
+      home: profileRouter != null
+          ? Router.withConfig(config: profileRouter)
+          : profile
           ? const ProfileScreen()
           : HomeScreen(
               onConversationSelected: onConversationSelected,

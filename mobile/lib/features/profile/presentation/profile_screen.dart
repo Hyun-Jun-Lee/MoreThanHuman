@@ -44,20 +44,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final entitlement = entitlementState.isLoading || entitlementState.hasError
         ? null
         : entitlementState.asData?.value;
-    final planLabel = entitlement == null
-        ? '—'
-        : entitlement.isAdmin
-        ? 'Admin'
-        : '${entitlement.remainingTurns ?? '—'}';
-    final planTitle = entitlement == null
-        ? entitlementState.isLoading
-              ? copy.profilePlanLoading
-              : copy.profilePlanLoadFailed
-        : entitlement.isAdmin
-        ? copy.adminUnlimitedAccess
-        : (copy.isKorean
-              ? '대화권 ${entitlement.remainingTurns ?? '—'}회 · 대화창 슬롯 ${entitlement.slotLimit ?? '—'}개'
-              : '${entitlement.remainingTurns ?? '—'} conversation credits · ${entitlement.slotLimit ?? '—'} conversation slot${entitlement.slotLimit == 1 ? '' : 's'}');
     final ColorScheme colors = Theme.of(context).colorScheme;
     final bool actionsDisabled =
         isLoggingOut || isDeletingAccount || isSavingLanguage;
@@ -136,20 +122,32 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         _ProfileSurface(
                           key: const ValueKey('profile-subscription-options'),
                           onTap: () => context.push(AppRoute.paywall),
-                          semanticLabel: copy.profileViewPlansLabel,
-                          child: ConstrainedBox(
-                            key: const ValueKey('profile-plan-action'),
-                            constraints: const BoxConstraints(minHeight: 72),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.md,
-                                vertical: AppSpacing.sm,
-                              ),
-                              child: Row(
-                                children: <Widget>[
+                          semanticLabel: copy.subscriptionTitle,
+                          child: Padding(
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        copy.subscriptionTitle,
+                                        style: AppTypography.button,
+                                      ),
+                                    ),
+                                    Icon(
+                                      Icons.chevron_right,
+                                      color: colors.onSurfaceVariant,
+                                    ),
+                                  ],
+                                ),
+                                const Divider(height: AppSpacing.lg),
+                                if (entitlement == null) ...[
                                   if (entitlementState.isLoading)
-                                    Semantics(
-                                      label: copy.profilePlanLoading,
+                                    Align(
+                                      alignment:
+                                          AlignmentDirectional.centerStart,
                                       child: Image.asset(
                                         'assets/images/loading/profile_subscription_tomato.gif',
                                         key: const ValueKey(
@@ -159,76 +157,36 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                         height: 42,
                                         excludeFromSemantics: true,
                                       ),
-                                    )
-                                  else
-                                    Container(
-                                      height: 42,
-                                      constraints: const BoxConstraints(
-                                        minWidth: 42,
-                                      ),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: AppSpacing.xs,
-                                      ),
-                                      alignment: Alignment.center,
-                                      decoration: BoxDecoration(
-                                        color: colors.primary,
-                                        borderRadius: BorderRadius.circular(
-                                          AppRadius.pill,
-                                        ),
-                                      ),
-                                      child: Text(
-                                        planLabel,
-                                        style: AppTypography.caption.copyWith(
-                                          color: colors.onPrimary,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
                                     ),
-                                  const SizedBox(width: AppSpacing.sm),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: <Widget>[
-                                        Text(
-                                          planTitle,
-                                          style: AppTypography.button,
-                                        ),
-                                        const SizedBox(height: AppSpacing.xxs),
-                                        Text(
-                                          entitlementState.isLoading
-                                              ? copy.profilePlanLoadingHint
-                                              : entitlementState.hasError
-                                              ? copy.profilePlanRefreshHint
-                                              : entitlement?.isAdmin == true
-                                              ? copy.adminUnlimitedDescription
-                                              : entitlement?.source == 'manual'
-                                              ? copy.manuallyGrantedPlan
-                                              : copy.profileCurrentPlanDescription,
-                                          style: AppTypography.caption.copyWith(
-                                            color: colors.onSurfaceVariant,
-                                          ),
-                                        ),
-                                      ],
+                                  Text(
+                                    entitlementState.isLoading
+                                        ? copy.profilePlanLoading
+                                        : copy.profilePlanLoadFailed,
+                                  ),
+                                  Text(
+                                    entitlementState.isLoading
+                                        ? copy.profilePlanLoadingHint
+                                        : copy.profilePlanRefreshHint,
+                                    style: AppTypography.caption,
+                                  ),
+                                ] else if (entitlement.isAdmin) ...[
+                                  Text(
+                                    copy.adminUnlimitedAccess,
+                                    style: AppTypography.button,
+                                  ),
+                                  Text(
+                                    copy.adminUnlimitedDescription,
+                                    style: AppTypography.caption,
+                                  ),
+                                ] else ...[
+                                  _StoreBalances(entitlement: entitlement),
+                                  if (entitlement.source == 'manual')
+                                    Text(
+                                      copy.manuallyGrantedPlan,
+                                      style: AppTypography.caption,
                                     ),
-                                  ),
-                                  Flexible(
-                                    child: Text(
-                                      copy.profileViewPlansLabel,
-                                      style: AppTypography.caption.copyWith(
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: AppSpacing.xxs),
-                                  Icon(
-                                    Icons.chevron_right,
-                                    size: 18,
-                                    color: colors.onSurfaceVariant,
-                                  ),
                                 ],
-                              ),
+                              ],
                             ),
                           ),
                         ),
@@ -580,6 +538,65 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   String _languagePairLabel(AppCopy copy, LearningLanguageContext language) {
     return '${copy.languageName(language.nativeLanguage.code)} → '
         '${copy.languageName(language.targetLanguage.code)}';
+  }
+}
+
+class _StoreBalances extends StatelessWidget {
+  const _StoreBalances({required this.entitlement});
+
+  final BillingEntitlement entitlement;
+
+  @override
+  Widget build(BuildContext context) {
+    final ko = AppCopy.of(context).isKorean;
+    final turns = entitlement.remainingTurns;
+    final slots = entitlement.slotLimit;
+    final metrics = [
+      (
+        ko ? '남은 대화권' : 'Credits remaining',
+        turns == null
+            ? '—'
+            : ko
+            ? '${turns}회'
+            : '$turns',
+      ),
+      (
+        ko ? '대화창 슬롯' : 'Conversation slots',
+        slots == null
+            ? '—'
+            : ko
+            ? '총 ${slots}개'
+            : '$slots total',
+      ),
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final halfWidth = (constraints.maxWidth - AppSpacing.md) / 2;
+        final stacked = halfWidth < MediaQuery.textScalerOf(context).scale(120);
+        return Wrap(
+          spacing: AppSpacing.md,
+          runSpacing: AppSpacing.sm,
+          children: [
+            for (final (label, value) in metrics)
+              SizedBox(
+                width: stacked ? constraints.maxWidth : halfWidth,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: AppTypography.bodySm.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    Text(value, style: AppTypography.headlineMd),
+                  ],
+                ),
+              ),
+          ],
+        );
+      },
+    );
   }
 }
 

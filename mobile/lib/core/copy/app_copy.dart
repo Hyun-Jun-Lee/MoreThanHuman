@@ -307,8 +307,6 @@ class AppCopy {
   String get nicknameHint => isKorean ? '닉네임' : 'Nickname';
   String get nicknameSaveLabel => isKorean ? '저장' : 'Save';
   String get nicknameEditLabel => isKorean ? '닉네임 수정' : 'Edit nickname';
-  String get profileCurrentPlanDescription =>
-      isKorean ? '현재 계정 잔액' : 'Account balance';
   String get profilePlanLoading =>
       isKorean ? '잔액을 확인하는 중이에요.' : 'Checking your balance.';
   String get profilePlanLoadingHint =>
@@ -317,8 +315,6 @@ class AppCopy {
       isKorean ? '잔액을 확인하지 못했어요.' : 'Could not check your balance.';
   String get profilePlanRefreshHint =>
       isKorean ? '아래로 당겨 다시 확인해 주세요.' : 'Pull down to try again.';
-  String get profileViewPlansLabel =>
-      isKorean ? '잔액과 상품 보기' : 'Balance and products';
   String get nicknameInvalid => isKorean
       ? '닉네임은 1~20자로 입력해 주세요.'
       : 'Enter a nickname of 1–20 characters.';
