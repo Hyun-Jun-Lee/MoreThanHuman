@@ -31,6 +31,12 @@ def paid_purchase(user_id=ProfileModel.id):
     )
 
 
+def last_user_message_at(db: Session, user_id: str) -> datetime | None:
+    return db.scalar(select(func.max(MessageModel.created_at)).join(
+        ConversationModel, MessageModel.conversation_id == ConversationModel.id,
+    ).where(ConversationModel.user_id == user_id, MessageModel.role == MessageRole.USER))
+
+
 def within_week(db, event_time):
     joined = ProfileModel.created_at
     if db.get_bind().dialect.name == 'sqlite':

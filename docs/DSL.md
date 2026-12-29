@@ -668,9 +668,22 @@ SSE는 `/api/conversations/messages/{id}/grammar-feedback/stream?token=<access_t
 
 ### 관리자와 수동 자원 지급 v2
 
+관리자 사용자 상세의 ‘채팅 내역 보기’는 읽기 전용 모달이에요. 다음 두 GET에는 기존 관리자 입장 코드로 발급된 세션 쿠키가 필요해요. 세션이 없거나 만료되면 401이에요.
+
+| 엔드포인트 | 응답 |
+|---|---|
+| `/api/admin/users/{user_id}/chats/` | `results[{id,title,last_message_at}], has_more`. 마지막 사용자·AI 메시지 시각 내림차순이며 메시지가 없는 대화는 생성 시각으로 정렬해요. 기본 30개예요. |
+| `/api/admin/users/{user_id}/chats/{chat_id}/` | `results[{role,content,created_at}], has_more, has_user_message`. 사용자·AI 메시지를 오래된 순서로 기본 50개 반환하고 열람을 기록해요. 다른 사용자의 대화 또는 삭제된 대화는 404예요. |
+
+두 API는 `offset`과 `limit`(최대 100)을 받아요.
+
+사용자 상세의 `last_user_message_at`은 남아 있는 대화에서 해당 사용자가 보낸 마지막 메시지의 생성 시각이에요. 해당 메시지가 없으면 null이에요. 관리자 웹은 한국시간으로 표시해요.
+
+사용자 상세 응답의 `used_turns`는 회원 대화권 원장 또는 게스트 체험 원장에서 사용이 확정된 누적 횟수예요. `used_conversations`는 현재 보유한 대화창 수이며 게스트는 활성 슬롯의 대화창만 세요. 생성 대기 중인 대화창은 제외해요.
+
 관리자는 앱의 대화창 슬롯·대화권을 무제한으로 이용해요. 관리자 웹의 코드·세션·CSRF 계약은 유지해요. 일반 회원에게만 대화창 슬롯과 대화권을 독립적으로 지급할 수 있어요. API의 `resource_kind=slots|turns`는 각각 대화창 슬롯·대화권을 뜻해요.
 
-`GET /api/admin/users/`는 `q, is_admin, is_guest, has_purchase, start, end, sort=newest|oldest, metric=conversation|purchase, limit, offset`으로 계정을 조회해요. 필터 생략 시 API는 전체 계정을 반환하고 웹은 일반 회원(관리자·게스트 제외)을 기본 선택해요. 웹 목록은 `summary=true`로 요청해 `id, email, name, nickname, is_admin, is_guest, created_at, has_purchase`만 조회해요. 기본 응답은 기존처럼 `effective` 권한을 포함해요. 구매는 Production의 granted 거래를 기준으로 해요. 날짜는 프로필 생성일 기준 한국시간이며 양 끝 날짜를 포함해요. metric은 가입 후 168시간이 지난 계정 중 해당 기간 안에 전환한 계정만 선택해요. `GET /api/admin/users/{user_id}/`는 회원 정보와 현재 권한 및 운영 지급 완료 거래 수 `purchase_count`를 반환해요. 웹 목록의 검색·필터·페이지(`page`)·선택 회원(`user`)은 URL에서 복원해요. 상세 `/{user_id}/entitlement/`는 현재 `effective`, 출처별 `credits`, 상품별 `purchases`와 `support_refund_eligible`을 반환해요. 지원 담당자가 거래를 구별할 수 있도록 인증된 관리자 응답에만 `transaction_id`와 `created_at`을 포함해요.
+`GET /api/admin/users/`는 `q, is_admin, is_guest, has_purchase, start, end, sort=newest|oldest|usage, metric=conversation|purchase, limit, offset`으로 계정을 조회해요. 필터 생략 시 API는 전체 계정을 반환하고 웹은 일반 회원(관리자·게스트 제외)을 기본 선택해요. 웹 목록은 `summary=true`로 요청해 `id, email, name, nickname, is_admin, is_guest, created_at, has_purchase`를 조회해요. 사용량순(`sort=usage`)에서는 상세와 같은 누적 `used_turns`도 반환해요. 사용 횟수 내림차순, 동률이면 최근 가입순, 가입 시각까지 같으면 사용자 ID순이에요. 기본 응답은 기존처럼 `effective` 권한을 포함해요. 구매는 Production의 granted 거래를 기준으로 해요. 날짜는 프로필 생성일 기준 한국시간이며 양 끝 날짜를 포함해요. metric은 가입 후 168시간이 지난 계정 중 해당 기간 안에 전환한 계정만 선택해요. `GET /api/admin/users/{user_id}/`는 회원 정보와 현재 권한 및 운영 지급 완료 거래 수 `purchase_count`를 반환해요. 웹 목록의 검색·필터·페이지(`page`)·선택 회원(`user`)은 URL에서 복원해요. 상세 `/{user_id}/entitlement/`는 현재 `effective`, 출처별 `credits`, 상품별 `purchases`와 `support_refund_eligible`을 반환해요. 지원 담당자가 거래를 구별할 수 있도록 인증된 관리자 응답에만 `transaction_id`와 `created_at`을 포함해요.
 
 `GET /api/admin/users/analytics/`는 관리자 세션에서 `start, end`로 선택한 기간의 일반 회원 가입을 조회해요. 종료일 기본값은 한국시간 오늘, 시작일 기본값은 종료일 포함 최근 30일이에요. 미래 종료일·역순 기간은 422예요. 응답은 `total_members, new_members_7d, active_chat_members_7d, start, end, signups, previous, eligible, conversation, purchase, daily[{date,count}]`예요. total_members는 전체 일반 회원 수이고 active_chat_members_7d는 조회 시점 기준 최근 168시간에 사용자 메시지를 보낸 일반 회원 수예요. new_members_7d는 같은 최근 168시간에 가입한 일반 회원 수예요. 세 지표는 가입 기간 필터와 독립적이에요. previous는 직전 동일 일수의 가입 수예요. eligible은 조회 시점에 가입 후 168시간이 지난 회원 수, conversation과 purchase는 그중 가입 시각 이상 168시간 미만에 각각 사용자 메시지 또는 운영 구매 지급 기록이 있는 회원 수예요. 삭제된 데이터는 포함하지 않으며 구매 시각은 서버 기록 기준이에요. 로그인 후 대시보드(`/admin`, `/admin/analytics`)가 먼저 열려요. 신규 가입자 카드에서 선택 기간의 사용자 목록(`/admin/users`)으로 이동해요.
 
@@ -964,6 +977,14 @@ module LLM {
 ```
 
 ## 문서 변경 기록
+
+- 2026-12-29 · 관리자 사용자 목록에 사용량순 정렬과 누적 사용 횟수를 추가했어요.
+
+- 2026-12-29 · 기존 관리자 세션을 사용하는 채팅 목록·본문 조회를 추가했어요.
+
+- 2026-12-29: 관리자 사용자 상세에 마지막 대화 시각을 추가했어요.
+
+- 2026-12-29: 관리자 사용자 상세에 사용한 대화권과 사용 중인 대화창 수를 추가했어요.
 
 - 2026-12-03: 슬롯 +3개 상품의 동봉 대화권을 30회로 조정했어요. 슬롯 +1개는 10회를 유지해요.
 

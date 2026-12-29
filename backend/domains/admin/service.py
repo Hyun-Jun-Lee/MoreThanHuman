@@ -1,10 +1,12 @@
 """관리자의 계정 조회와 추가 슬롯·턴 지급 및 미사용분 회수."""
 from datetime import datetime
-from sqlalchemy import func, or_
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
-from domains.admin.analytics import WEEK, conversion, date_bounds, paid_purchase
+from domains.admin.analytics import WEEK, conversion, date_bounds, last_user_message_at, paid_purchase
 from domains.auth.models import ProfileModel
+from domains.conversation.models import GuestTurnUsageModel
+from domains.conversation.repository import ConversationRepository
 from shared.billing_models import CreditLotModel, ManualResourceGrantModel, PurchaseDeliveryModel, TurnReservationModel
 from shared.credit_ledger import CreditLedger
 from shared.subscription import entitlement_for_user
@@ -13,6 +15,16 @@ from shared.subscription import entitlement_for_user
 def grant_data(grant: ManualResourceGrantModel) -> dict:
     return {key: getattr(grant, key) for key in
             ('id', 'resource_kind', 'quantity', 'created_at', 'revoked_at')}
+
+
+def committed_turn_count():
+    def count_for(model):
+        return select(func.count()).where(
+            model.user_id == ProfileModel.id, model.status == 'committed',
+        ).correlate(ProfileModel).scalar_subquery()
+
+    return case((ProfileModel.is_guest, count_for(GuestTurnUsageModel)),
+                else_=count_for(TurnReservationModel)).label("used_turns")
 
 
 class AdminEntitlementService:
@@ -30,8 +42,13 @@ class AdminEntitlementService:
                 'effective': effective or entitlement_for_user(self.db, profile.id)}
 
     def user_detail(self, profile: ProfileModel) -> dict:
+        user = self.user_data(profile)
+        conversations = ConversationRepository(self.db)
+        used_turns = self.db.scalar(select(committed_turn_count()).where(ProfileModel.id == profile.id))
         count = self.db.scalar(paid_purchase(profile.id).with_only_columns(func.count()))
-        return dict(self.user_data(profile), purchase_count=count)
+        return dict(user, purchase_count=count, used_turns=used_turns,
+                    last_user_message_at=last_user_message_at(self.db, profile.id),
+                    used_conversations=conversations.count_active_conversations(profile.id))
 
     def list_users(self, *, q: str | None, is_admin: bool | None, limit: int, offset: int,
                    is_guest=None, has_purchase=None, sort='newest', start=None, end=None,
@@ -58,17 +75,23 @@ class AdminEntitlementService:
             query = query.filter_by(is_admin=is_admin)
         count = query.count()
         order = ProfileModel.created_at.asc() if sort == "oldest" else ProfileModel.created_at.desc()
+        fields = [paid.label("has_purchase")]
+        if sort == "usage":
+            usage = committed_turn_count()
+            fields.append(usage)
+            query = query.order_by(usage.desc())
         page = query.order_by(order, ProfileModel.id).offset(offset).limit(limit)
         if summary:
             rows = page.with_entities(
                 ProfileModel.id, ProfileModel.email, ProfileModel.name, ProfileModel.nickname,
                 ProfileModel.is_admin, ProfileModel.is_guest, ProfileModel.created_at,
-                paid.label("has_purchase"),
+                *fields,
             ).all()
             results = [dict(row._mapping) for row in rows]
         else:
-            profiles = page.add_columns(paid).all()
-            results = [dict(self.user_data(profile), has_purchase=purchased) for profile, purchased in profiles]
+            profiles = page.add_columns(*fields).all()
+            results = [dict(self.user_data(row[0]), **{field.name: row._mapping[field.name] for field in fields})
+                       for row in profiles]
             self.db.commit()
         return {'results': results, 'total_count': count, 'limit': limit, 'offset': offset}
 

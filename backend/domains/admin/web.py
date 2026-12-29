@@ -1,3 +1,4 @@
+from hashlib import sha256
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, Request
@@ -13,7 +14,12 @@ templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 
 
 def _page(request: Request, name: str) -> HTMLResponse:
-    response = templates.TemplateResponse(name, {"request": request})
+    static = Path(__file__).parent / "static"
+    assets = {
+        filename: f"/admin/assets/{filename}?v={sha256((static / filename).read_bytes()).hexdigest()[:16]}"
+        for filename in ("admin.css", "admin.js")
+    }
+    response = templates.TemplateResponse(name, {"request": request, "assets": assets})
     response.headers["Cache-Control"] = "no-store"
     return response
 

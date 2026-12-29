@@ -162,6 +162,12 @@ WHERE n.nspname = 'public' AND c.relname IN (
 ORDER BY c.relname;
 ```
 
+### 채팅 내역 열람
+
+서버에서 `alembic upgrade head`로 열람 기록 테이블을 적용해요. 채팅 조회에는 기존 `ADMIN_ACCESS_CODE`로 확인된 관리자 세션을 사용해요.
+
+관리자 웹에서 사용자를 선택하고 ‘채팅 내역 보기’를 누르면 목록이 열려요. 본문 페이지를 조회할 때마다 `admin_chat_reads`에 세션 식별자, 대상 사용자 ID, 대화 ID, UTC 열람 시각을 기록해요. 공유 코드를 사용하므로 개인별 담당자는 식별할 수 없어요.
+
 ## 대화 이용 권한 활성화
 
 ### 일회성 결제 v3 — 2026-11-25
@@ -322,6 +328,8 @@ uv run python -m scripts.archive_weekly_topic TOPIC_UUID
 백업·복구에서는 API와 생성 CLI를 중지하고 `weekly_topic_batches`, `weekly_topics`, `suggested_starts`를 함께 다뤄요. `alembic downgrade 20261001_0001`은 이 세 테이블과 발행·멱등성 이력을 삭제하므로 운영 데이터 롤백에는 사전 DB 백업을 사용해요. 실제 LLM 출력은 자동 검사 후에도 의미·어조 오류가 남을 수 있으므로 첫 발행 표본을 확인해요.
 
 ## 변경 기록
+
+- 2026-12-29 · 사용자 채팅 열람과 열람 기록 조회 절차를 추가했어요.
 
 - 2026-12-01: 관리자 웹에서 추천 주제와 스낵의 수정·보관 절차를 추가했어요.
 

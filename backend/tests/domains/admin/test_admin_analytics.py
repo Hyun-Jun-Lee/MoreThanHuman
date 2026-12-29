@@ -9,8 +9,52 @@ from domains.admin.analytics import dashboard
 from domains.admin.service import AdminEntitlementService
 from domains.auth.models import ProfileModel
 from domains.conversation.enums import MessageRole
-from domains.conversation.models import ConversationModel, MessageModel
+from domains.conversation.models import ConversationModel, GuestTurnUsageModel, MessageModel
 from shared.billing_models import CreditLotModel, PurchaseDeliveryModel
+from shared.credit_ledger import CreditLedger
+
+
+def test_user_detail_counts_committed_turns_and_existing_active_chats():
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        member = ProfileModel(id=str(uuid4()), name="Member")
+        guest = ProfileModel(id=str(uuid4()), name="Guest", is_guest=True)
+        db.add_all([member, guest])
+        db.flush()
+        chat = ConversationModel(id=str(uuid4()), user_id=member.id)
+        db.add(chat)
+        for active in (True, False):
+            db.add(ConversationModel(id=str(uuid4()), user_id=guest.id, slot_active=active))
+        db.add(GuestTurnUsageModel(id=str(uuid4()), user_id=guest.id, request_key="guest",
+                                   status="committed", committed_at=datetime.utcnow()))
+        ledger = CreditLedger(db)
+        for key in ("done", "pending", "failed"):
+            ledger.reserve(member, key)
+        ledger.commit(member.id, "done")
+        ledger.release(member.id, "failed")
+        service = AdminEntitlementService(db)
+        detail = service.user_detail(member)
+        assert (detail["used_turns"], detail["used_conversations"]) == (1, 1)
+        db.delete(chat)
+        db.flush()
+        detail = service.user_detail(member)
+        assert (detail["used_turns"], detail["used_conversations"]) == (1, 0)
+        detail = service.user_detail(guest)
+        assert (detail["used_turns"], detail["used_conversations"]) == (1, 1)
+
+        guest.created_at = member.created_at + timedelta(days=1)
+        unused = ProfileModel(id=str(uuid4()), name="신규", created_at=guest.created_at + timedelta(days=1))
+        db.add(unused)
+        options = dict(q=None, is_admin=False, sort="usage", limit=3, offset=0)
+        for summary in (True, False):
+            rows = service.list_users(**options, summary=summary)["results"]
+            assert [(row["id"], row["used_turns"]) for row in rows] == [
+                (guest.id, 1), (member.id, 1), (unused.id, 0),
+            ]
+        ledger.commit(member.id, "pending")
+        first = service.list_users(**dict(options, limit=1), summary=True)["results"]
+        assert [(row["id"], row["used_turns"]) for row in first] == [(member.id, 2)]
 
 
 def test_signup_cohort_and_matching_user_lists():
@@ -86,6 +130,11 @@ def test_signup_cohort_and_matching_user_lists():
         assert service.list_users(**options, has_purchase=False)['results'][0]['id'] == recent
         assert service.user_detail(service.user(buyer))['purchase_count'] == 2
         assert service.user_detail(service.user(recent))['purchase_count'] == 0
+        assert service.user_detail(service.user(buyer))['last_user_message_at'] == joined + tick
+        assert service.user_detail(service.user(recent))['last_user_message_at'] == joined + week + 2*tick
+        message(recent, joined + week + 3*tick, MessageRole.ASSISTANT)
+        assert service.user_detail(service.user(recent))['last_user_message_at'] == joined + week + 2*tick
+        assert service.user_detail(service.user(member()))['last_user_message_at'] is None
         history = service.purchases(service.user(buyer), limit=1, offset=0)
         assert history['total_count'] == 2
         assert history['results'][0]['provider'] == 'google'

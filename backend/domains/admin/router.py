@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from config import get_settings
 from database import get_db
 from domains.admin.analytics import dashboard
+from domains.admin.chats import list_chats, read_chat
 from domains.admin.access import (
     AdminAccessDenied, AdminAccessLocked, AdminAccessService, AdminCodeUnavailable,
     attempt_key, clear_session_cookie, cookie_name, set_session_cookie,
@@ -91,6 +92,24 @@ def require_admin_write(
 
 def get_admin_service(db: Session = Depends(get_db)) -> AdminEntitlementService:
     return AdminEntitlementService(db)
+
+
+@router.get("/{user_id}/chats/")
+def admin_chats(user_id: UUID, _admin: Annotated[AdminAccessSessionModel, Depends(require_admin)],
+                service: Annotated[AdminEntitlementService, Depends(get_admin_service)],
+                offset: int = Query(0, ge=0), limit: int = Query(30, ge=1, le=100)):
+    _target(service, user_id)
+    return SuccessResponse(data=list_chats(service.db, str(user_id), offset, limit))
+
+
+@router.get("/{user_id}/chats/{chat_id}/")
+def admin_chat_messages(user_id: UUID, chat_id: UUID, admin: Annotated[AdminAccessSessionModel, Depends(require_admin)],
+                        db: Annotated[Session, Depends(get_db)], offset: int = Query(0, ge=0),
+                        limit: int = Query(50, ge=1, le=100)):
+    result = read_chat(db, str(user_id), str(chat_id), f"session:{admin.token_hash}", offset, limit)
+    if result is None:
+        raise HTTPException(404, "대화를 찾을 수 없어요.")
+    return SuccessResponse(data=result)
 
 
 @catalog_router.get("/topics/")
@@ -258,7 +277,7 @@ def list_users(
     is_admin: bool | None = Query(default=None),
     is_guest: bool | None = None,
     has_purchase: bool | None = None,
-    sort: Literal["newest", "oldest"] = "newest",
+    sort: Literal["newest", "oldest", "usage"] = "newest",
     start: date | None = None,
     end: date | None = None,
     metric: Literal["conversation", "purchase"] | None = None,

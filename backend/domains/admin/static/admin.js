@@ -152,6 +152,7 @@ if (page === 'dashboard') {
       addText(person, 'strong', user.nickname || user.name || user.email || '게스트');
       addText(person, 'small', user.email || user.id);
       addText(person, 'small', '가입 ' + formatTime(user.created_at, true));
+      if (user.used_turns != null) addText(person, 'small', '사용한 대화권 ' + user.used_turns + '회');
       addText(person, 'small', user.has_purchase ? '구매 있음' : '구매 없음', 'user-purchase');
       row.appendChild(person);
       addText(row, 'span', user.is_admin ? 'ADMIN' : planName(user.is_guest ? 'guest' : 'member'),
@@ -274,12 +275,16 @@ if (page === 'dashboard') {
       document.getElementById('detail-title').textContent = user.nickname || user.name || user.email || '게스트';
       document.getElementById('detail-email').textContent = user.email;
       document.getElementById('detail-id').textContent = '사용자 ID ' + user.id;
-      document.getElementById('detail-joined').textContent = '가입 ' + formatTime(user.created_at);
+      document.getElementById('detail-joined').textContent = formatTime(user.created_at);
+      document.getElementById('detail-last-message').textContent = user.last_user_message_at === null
+        ? '대화 기록 없음' : user.last_user_message_at ? formatTime(user.last_user_message_at) : '정보 미제공';
       document.getElementById('purchases-link').href = '/admin/users/' + encodeURIComponent(user.id) + '/purchases' + location.search;
       document.getElementById('detail-admin').hidden = !user.is_admin;
       document.getElementById('grant-controls').hidden = user.is_guest || user.is_admin;
       document.getElementById('purchase-count').textContent = user.purchase_count + '건';
       const effective = user.effective;
+      document.getElementById('used-turns').textContent = user.used_turns == null ? '정보 미제공' : user.used_turns + '회';
+      document.getElementById('used-conversations').textContent = user.used_conversations == null ? '정보 미제공' : user.used_conversations + '개';
       document.getElementById('remaining-turns').textContent = effective.unlimited ? '무제한'
         : effective.remaining_turns == null ? '잔액 미제공' : effective.remaining_turns + '회';
       document.getElementById('slot-limit').textContent = effective.unlimited ? '무제한' : effective.slot_limit + '개';
@@ -807,4 +812,133 @@ if (page === 'analytics') {
   }
   form.addEventListener('submit', event => { event.preventDefault(); loadAnalytics(); });
   loadAnalytics();
+}
+
+if (page === 'dashboard') {
+  const byId = id => document.getElementById(id);
+  const dialog = byId('chat-dialog');
+  const browser = byId('chat-browser');
+  const error = byId('chat-error');
+  const list = byId('chat-list');
+  const messages = byId('chat-messages');
+  const moreChats = byId('more-chats');
+  const moreMessages = byId('more-messages');
+  const title = byId('thread-title');
+  const userId = new URLSearchParams(location.search).get('user');
+  const path = '/api/admin/users/' + encodeURIComponent(userId) + '/chats/';
+  let chatId = '', listVersion = 0, threadVersion = 0;
+  let chatOffset = 0, messageOffset = 0, selectedButton;
+  function append(parent, tag, value) {
+    const node = document.createElement(tag);
+    node.textContent = value;
+    parent.append(node);
+    return node;
+  }
+  function getPage(url, offset) {
+    return request(url + '?offset=' + offset);
+  }
+  async function loadMessages() {
+    const version = ++threadVersion;
+    moreMessages.disabled = true;
+    clearError(error);
+    try {
+      const data = await getPage(path + encodeURIComponent(chatId) + '/', messageOffset);
+      if (version !== threadVersion || !dialog.open) return;
+      if (!messageOffset) {
+        messages.replaceChildren();
+        if (!data.has_user_message) append(messages, 'p', '아직 사용자 메시지가 없어요.');
+      }
+      for (const item of data.results) {
+        const row = append(messages, 'article', '');
+        row.className = 'chat-message ' + item.role;
+        append(row, 'strong', (item.role === 'user' ? '사용자' : 'AI') + ' · ' + formatTime(item.created_at));
+        append(row, 'p', item.content);
+      }
+      messageOffset += data.results.length;
+      moreMessages.hidden = !data.has_more;
+      moreMessages.textContent = '메시지 더 보기';
+    } catch (cause) {
+      if (version !== threadVersion || !dialog.open) return;
+      showError(error, cause);
+      moreMessages.textContent = '메시지 다시 시도';
+      moreMessages.hidden = false;
+    } finally {
+      if (version === threadVersion) moreMessages.disabled = false;
+    }
+  }
+  function selectChat(item, button) {
+    selectedButton?.removeAttribute('aria-current');
+    selectedButton = button;
+    button.setAttribute('aria-current', 'true');
+    chatId = item.id;
+    messageOffset = 0;
+    browser.classList.add('thread-open');
+    title.textContent = item.title || '제목 없는 대화';
+    byId('thread-id').textContent = chatId;
+    byId('thread-meta').hidden = false;
+    title.focus();
+    messages.textContent = '메시지를 불러오는 중이에요.';
+    moreMessages.hidden = true;
+    loadMessages();
+  }
+  async function loadChats() {
+    const version = ++listVersion;
+    moreChats.disabled = true;
+    if (!chatOffset) list.textContent = '대화를 불러오는 중이에요.';
+    clearError(error);
+    try {
+      const data = await getPage(path, chatOffset);
+      if (version !== listVersion || !dialog.open) return;
+      if (!chatOffset) list.replaceChildren();
+      moreChats.textContent = '대화 더 보기';
+      for (const item of data.results) {
+        const button = append(list, 'button', '');
+        button.className = 'chat-choice';
+        append(button, 'strong', item.title || '제목 없는 대화');
+        append(button, 'small', item.last_message_at ? formatTime(item.last_message_at) : '메시지 없음');
+        button.addEventListener('click', () => selectChat(item, button));
+      }
+      if (!chatOffset && !data.results.length) list.textContent = '채팅 내역이 없어요.';
+      if (!chatOffset) list.querySelector('button')?.focus();
+      chatOffset += data.results.length;
+      moreChats.hidden = !data.has_more;
+    } catch (cause) {
+      if (version !== listVersion || !dialog.open) return;
+      if (!chatOffset) list.replaceChildren();
+      showError(error, cause);
+      moreChats.textContent = '대화 다시 시도';
+      moreChats.hidden = false;
+    } finally {
+      if (version === listVersion) moreChats.disabled = false;
+    }
+  }
+  byId('open-chats').addEventListener('click', () => {
+    byId('chat-title').textContent = byId('detail-title').textContent + ' · 채팅 내역';
+    dialog.showModal();
+    browser.hidden = false;
+    moreChats.hidden = moreMessages.hidden = true;
+    loadChats();
+  });
+  byId('close-chats').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => {
+    ++listVersion;
+    ++threadVersion;
+    chatId = '';
+    selectedButton = null;
+    list.replaceChildren();
+    messages.replaceChildren();
+    title.textContent = '대화를 선택해 주세요';
+    byId('thread-meta').hidden = true;
+    byId('thread-id').textContent = '';
+    chatOffset = messageOffset = 0;
+    clearError(error);
+    browser.hidden = true;
+    browser.classList.remove('thread-open');
+  });
+  moreChats.addEventListener('click', loadChats);
+  moreMessages.addEventListener('click', loadMessages);
+  byId('back-to-chats').addEventListener('click', () => {
+    browser.classList.remove('thread-open');
+    selectedButton?.focus();
+  });
 }

@@ -22,3 +22,13 @@ class AdminAccessAttemptModel(Base):
     failed_count = Column(Integer, nullable=False, default=0)
     window_started_at = Column(DateTime, nullable=False, default=datetime.utcnow)
     locked_until = Column(DateTime, nullable=True)
+
+
+class AdminChatReadModel(Base):
+    __tablename__ = "admin_chat_reads"
+
+    id = Column(Integer, primary_key=True)
+    reader = Column(String(128), nullable=False)
+    user_id = Column(String(36), nullable=False)
+    conversation_id = Column(String(36), nullable=False)
+    viewed_at = Column(DateTime, nullable=False, default=datetime.utcnow)

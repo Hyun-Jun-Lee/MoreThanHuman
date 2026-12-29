@@ -44,6 +44,7 @@ def test_admin_page_uses_only_shared_code(monkeypatch):
     assert verified.status_code == 200
     assert "최근 7일 대화 회원" in client.get("/admin").text
     users_page = client.get("/admin/users").text
+    assert "/admin/assets/admin.css?v=" in users_page and "/admin/assets/admin.js?v=" in users_page
     assert "사용자 권한 관리" in users_page and "구매유무" in users_page
     assert 'name="metric"' not in users_page
     brief = client.get("/api/admin/users/", params={"summary": True}).json()["data"]["results"][0]

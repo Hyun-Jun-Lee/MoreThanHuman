@@ -16,7 +16,7 @@
         <label>계정<select name="is_admin"><option value="">전체</option><option value="false" selected>일반</option><option value="true">관리자</option></select></label>
         <label>게스트<select name="is_guest"><option value="false">제외</option><option value="">포함</option><option value="true">게스트만</option></select></label>
         <label>구매유무<select name="has_purchase"><option value="">전체</option><option value="true">있음</option><option value="false">없음</option></select></label>
-        <label>가입일 순서<select name="sort"><option value="newest">최신순</option><option value="oldest">오래된순</option></select></label>
+        <label>정렬<select name="sort"><option value="newest">최근 가입순</option><option value="oldest">오래된 가입순</option><option value="usage">사용량순</option></select></label>
       </div>
       <div class="date-filters"><label>가입 시작일<input type="date" name="start"></label><label>가입 종료일<input type="date" name="end"></label></div>
     </form>
@@ -31,11 +31,15 @@
     <div id="detail-content" hidden>
       <div class="panel-heading"><div><h2 id="detail-title"></h2></div><span id="detail-admin" class="badge" hidden>관리자</span></div>
       <p id="detail-email" class="muted"></p>
-      <p id="detail-joined" class="muted"></p>
+      <p class="detail-dates muted">
+        <span>가입 <span id="detail-joined"></span></span>
+        <span>마지막 대화 시각 <span id="detail-last-message"></span></span>
+        <button id="open-chats" type="button" class="text-button" aria-haspopup="dialog">채팅 내역 보기</button>
+      </p>
       <div class="entitlement-grid">
         <a id="purchases-link" class="entitlement-card" href="#"><span>실구매 건수</span><strong id="purchase-count"></strong><small>구매 내역 보기 →</small></a>
-        <div class="entitlement-card"><span>남은 대화권</span><strong id="remaining-turns"></strong></div>
-        <div class="entitlement-card"><span>대화창 슬롯</span><strong id="slot-limit"></strong></div>
+        <div class="entitlement-card"><span>사용한 대화권</span><strong id="used-turns"></strong><small>남은 대화권 <b id="remaining-turns"></b></small></div>
+        <div class="entitlement-card"><span>사용 중인 대화창</span><strong id="used-conversations"></strong><small>전체 슬롯 <b id="slot-limit"></b></small></div>
       </div>
       <p id="detail-id" class="mono muted"></p>
       <details id="grant-controls"><summary>권한 지급</summary>
@@ -53,4 +57,19 @@
     </div>
   </section>
 </div>
+<dialog id="chat-dialog" aria-labelledby="chat-title">
+  <header class="chat-header"><h2 id="chat-title">채팅 내역</h2><button id="close-chats" class="text-button" type="button" autofocus>닫기</button></header>
+  <p id="chat-error" class="error" role="alert" hidden></p>
+  <div id="chat-browser" hidden>
+    <section class="chat-sidebar" aria-label="대화 목록">
+      <div id="chat-list"></div><button class="text-button" id="more-chats" hidden>대화 더 보기</button>
+    </section>
+    <section class="chat-thread" aria-labelledby="thread-title">
+      <button class="text-button" id="back-to-chats">← 대화 목록</button>
+      <h3 id="thread-title" tabindex="-1">대화를 선택해 주세요</h3>
+      <p id="thread-meta" class="muted" hidden>채팅 ID <code id="thread-id"></code></p>
+      <div id="chat-messages"></div><button class="text-button" id="more-messages" hidden>메시지 더 보기</button>
+    </section>
+  </div>
+</dialog>
 {% endblock %}
