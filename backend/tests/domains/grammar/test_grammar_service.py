@@ -1,9 +1,35 @@
+import pytest
+
 from domains.grammar.service import GrammarService
 from shared.language import LearningLanguageContext
 
 
 class FakeGrammarRepository:
     pass
+
+
+@pytest.mark.parametrize("native,target", [("ko", "en"), ("en", "ko")])
+def test_transcription_uncertainty_policy_applies_to_both_learning_languages(native, target):
+    service = GrammarService(FakeGrammarRepository())
+    prompt = service.build_grammar_prompt(
+        "He want FCC.",
+        previous_ai_message="Would you like coffee?",
+        language_context=LearningLanguageContext(
+            native_language=native, target_language=target, feedback_language=native,
+        ),
+    )
+
+    # 인식 추측으로 뜻을 바꾸거나, 불확실한 단어 때문에 확실한 문법 오류까지 놓치지 않아요.
+    assert "Do not count suspected transcription mistakes as language errors" in prompt
+    assert "do not replace, delete, translate, or invent a spelling" in prompt
+    assert "Correct only clear language errors that can be established independently" in prompt
+    assert 'correct only "want" to "wants"; preserve FCC' in prompt
+    assert "corrected_sentence identical to the user's response" in prompt
+    assert 'Use "uninterpretable" only when the message as a whole has no recoverable meaning' in prompt
+    # 기존의 추측·삭제 지침이 새 규칙과 충돌하지 않도록 확인해요.
+    assert "Should be removed entirely" not in prompt
+    assert '"know" might be "now"' not in prompt
+    assert "remove nonsensical" not in prompt
 
 
 def test_english_grammar_prompt_keeps_current_policy_shape():

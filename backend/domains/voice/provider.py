@@ -17,6 +17,7 @@ class VoiceProvider(ABC):
         content_type: str,
         audio_bytes: bytes,
         language: str | None = None,
+        prompt: str | None = None,
     ) -> VoiceTranscriptionResult:
         """음성 파일을 텍스트로 변환"""
         pass

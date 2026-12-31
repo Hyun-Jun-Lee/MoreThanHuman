@@ -530,6 +530,7 @@ async def start_free_chat_conversation(
             text=request.first_message,
             audio_file=audio_file,
             language=ensure_language_context(current_user.language).target_language.value,
+            prompt=request.selected_question,
         )
         response = await service.start_free_chat_conversation(
             first_message,
@@ -760,6 +761,7 @@ async def start_free_chat_stream(
             input_mode, first_message = await voice_service.resolve_input_text(
                 text=body.first_message, audio_file=audio_file,
                 language=ensure_language_context(current_user.language).target_language.value,
+                prompt=body.selected_question,
             )
     except ValidationError as error:
         raise _validation_error_response(error) from error
@@ -818,10 +820,12 @@ async def send_turn_stream(
     try:
         with latency_span("stream_input", operation="turn"):
             text, _, audio_file = await _parse_turn_input(http_request)
-            language = (service.get_conversation(str(conversation_id), current_user.id)
-                        .language.target_language.value if audio_file else None)
+            language, prompt = (
+                service.get_transcription_context(str(conversation_id), current_user.id)
+                if audio_file else (None, None)
+            )
             input_mode, user_text = await voice_service.resolve_input_text(
-                text=text, audio_file=audio_file, language=language,
+                text=text, audio_file=audio_file, language=language, prompt=prompt,
             )
     except CreditsExhausted as error:
         raise _access_conflict("CONVERSATION_TURNS_FULL", error.message)
@@ -1199,12 +1203,15 @@ async def send_multimodal_turn(
         if settings.conversation_access_enabled or getattr(current_user, "is_guest", False):
             service.assert_can_send(str(conversation_id), current_user.id)
         text, include_audio_response, audio_file = await _parse_turn_input(http_request)
-        language = (service.get_conversation(str(conversation_id), current_user.id)
-                    .language.target_language.value if audio_file else None)
+        language, prompt = (
+            service.get_transcription_context(str(conversation_id), current_user.id)
+            if audio_file else (None, None)
+        )
         input_mode, user_text = await voice_service.resolve_input_text(
             text=text,
             audio_file=audio_file,
             language=language,
+            prompt=prompt,
         )
         if isinstance(voice_service, VoiceService):
             _use_accent(voice_service, service.get_conversation(str(conversation_id), current_user.id).tts_accent)

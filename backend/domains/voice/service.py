@@ -115,6 +115,7 @@ class VoiceService:
         text: str | None,
         audio_file: UploadedAudio | UploadFile | None,
         language: str | None = None,
+        prompt: str | None = None,
     ) -> tuple[VoiceInputMode, str]:
         """텍스트 또는 음성 파일을 canonical user text로 변환"""
         normalized_text = self.normalize_text(text)
@@ -128,11 +129,12 @@ class VoiceService:
         if normalized_text:
             return VoiceInputMode.TEXT, normalized_text
 
-        transcript = await self.transcribe_upload(audio_file, language=language)
+        transcript = await self.transcribe_upload(audio_file, language=language, prompt=prompt)
         return VoiceInputMode.AUDIO, transcript.text
 
     async def transcribe_upload(
         self, audio_file: UploadedAudio | UploadFile | None, *, language: str | None = None,
+        prompt: str | None = None,
     ) -> VoiceTranscriptionResult:
         """업로드된 음성 파일을 텍스트로 변환"""
         if audio_file is None:
@@ -161,6 +163,7 @@ class VoiceService:
                 content_type=content_type,
                 audio_bytes=audio_bytes,
                 language=language,
+                prompt=self.normalize_text(prompt),
             )
         transcript = self.normalize_text(result.text)
         if not transcript:

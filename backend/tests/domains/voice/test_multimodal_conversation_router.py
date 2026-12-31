@@ -28,8 +28,8 @@ class FakeConversationService:
             native_language="ko", target_language="en", feedback_language="ko",
         )
 
-    def get_conversation(self, conversation_id, user_id):
-        return SimpleNamespace(language=self.conversation_language)
+    def get_transcription_context(self, conversation_id, user_id):
+        return self.conversation_language.target_language.value, "Where would you like to travel?"
 
     async def start_free_chat_conversation(
         self,
@@ -119,8 +119,8 @@ class FakeVoiceService:
         self.resolved_inputs = []
         self.synthesized = []
 
-    async def resolve_input_text(self, *, text, audio_file, language=None):
-        self.resolved_inputs.append({"text": text, "audio_file": audio_file, "language": language})
+    async def resolve_input_text(self, *, text, audio_file, language=None, prompt=None):
+        self.resolved_inputs.append({"text": text, "audio_file": audio_file, "language": language, "prompt": prompt})
         if text and audio_file is not None:
             raise AssertionError("ambiguous input should be rejected before fake service")
         if audio_file is not None:
@@ -224,6 +224,7 @@ def test_multimodal_turn_accepts_audio_input_and_returns_tts_audio():
     assert data["audio_error"] is None
     assert conversation_service.continued[0]["user_message"] == "transcribed travel answer"
     assert voice_service.resolved_inputs[0]["language"] == "en"
+    assert voice_service.resolved_inputs[0]["prompt"] == "Where would you like to travel?"
     assert voice_service.synthesized == ["That sounds useful. Let's practice it."]
 
 
@@ -329,6 +330,7 @@ def test_free_chat_start_accepts_audio_input_with_topic_prep_fields():
     assert conversation_service.started[0]["selected_question"] == "Is slow travel better?"
     assert conversation_service.started[0]["language_context"].target_language.value == "ko"
     assert voice_service.resolved_inputs[0]["language"] == "ko"
+    assert voice_service.resolved_inputs[0]["prompt"] == "Is slow travel better?"
 
 
 def test_free_chat_start_keeps_existing_json_text_contract():

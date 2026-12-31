@@ -1,0 +1,43 @@
+토마톡 마케팅 자료 안내
+
+brainstrom/ — SNS 콘텐츠와 광고 기획 시안
+  index.html을 열면 피드 2종, 투표형 스토리 1종, 세로 광고 시안 5종을 볼 수 있어요.
+
+sns/ — 인스타그램 게시물, 광고 영상, 제작용 디자인 자료
+
+  posts/feature-intros/ — 앱 기능을 소개하는 카드뉴스 3편과 기획안
+    freechat-canceled-plans/     취소된 약속을 주제로 한 자유 대화 편
+    roleplay-wrong-coffee/       잘못 나온 커피를 주문한 음료로 바꾸는 역할극 편
+    snack-widget-home-screen/    휴대폰 홈 화면의 영어 스낵 위젯 소개 편
+    각 폴더의 preview.png에서 카드 5장을 한눈에 볼 수 있어요.
+    upload/에는 게시용 이미지 5장과 캡션이, source/에는 편집용 원본이 있어요.
+
+  posts/snack-series/ — 영어 표현을 소개하는 정기 카드뉴스
+    bank/                   ‘은행’과 ‘강둑’이라는 두 가지 뜻 (4장)
+    break-the-ice/          ‘어색한 분위기를 풀다’라는 표현 (4장)
+    buy-purchase/           ‘사다’를 뜻하는 두 단어의 격식 차이 (4장)
+    make-reach-decision/    ‘결정하다’를 뜻하는 두 가지 단어 조합 (4장)
+    piece-of-cake/          ‘아주 쉬운 일’이라는 표현과 앱 사용 예시 (6장)
+    under-the-weather/      ‘몸이 좋지 않다’라는 표현 (6장)
+    production-notes/       4장짜리 카드뉴스 네 편의 전체 미리보기와 제작 기록
+    각 표현 폴더에는 전체 미리보기(preview.png)와 게시용 이미지(upload/)가 있어요.
+    under-the-weather/를 제외한 다섯 편은 upload/에 캡션이, source/에 제작 데이터와 미리보기가 있어요.
+
+  ads/snack-widget-10s/ — 영어 스낵 위젯을 소개하는 10초 광고
+    storyboard.png는 광고 전체의 장면 구성을 보여줘요.
+    source/에는 장면 이미지 5장과 스토리보드 원본이, upload/에는 게시용 MP4 영상이 있어요.
+
+  templates/snack-carousel/ — 영어 스낵 카드뉴스 제작 템플릿
+    assets/     토마토·바구니 일러스트, 토마톡 로고, 본문용 폰트와 라이선스
+    data/       카드에 들어갈 문구와 예문을 담은 샘플 데이터
+    exports/    템플릿으로 만든 샘플 카드 6장, 전체 미리보기와 캡션
+
+  origin_asset/ — 디자인에 사용한 폰트 원본
+    제목용 EF_제주돌담은 이 폴더에, 본문용 Freesentation 9종은 Freesentation-2/Freesentation-2/에 있어요.
+
+  archive/feature-carousels/ — 이전에 제작한 앱 기능 소개 카드뉴스 시안
+    freechat-topic-demo/    주제 입력부터 자유 대화와 문법 피드백까지 보여주는 시안
+    roleplay-six-slides/    카페 주문 등 상황별 역할극을 소개하는 6장 시안
+    snack-widget-guide/     영어 스낵과 위젯 사용법을 소개하는 6장 시안
+    각 폴더의 assets/에는 로고와 폰트 등 디자인 소재가, captures/에는 앱 화면 캡처가,
+    exports/에는 카드 이미지가 있어요.

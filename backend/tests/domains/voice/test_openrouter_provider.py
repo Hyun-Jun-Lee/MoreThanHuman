@@ -50,13 +50,13 @@ async def test_openrouter_transcribe_audio_uses_multipart_request(monkeypatch):
         filename="speech.webm",
         content_type="audio/webm",
         audio_bytes=b"audio-bytes",
-        language="en",
+        language="en", prompt="Where to?",
     )
 
     assert result.text == "Hello there."
     assert fake_client.calls[0]["url"] == "https://openrouter.ai/api/v1/audio/transcriptions"
     assert fake_client.calls[0]["headers"]["Authorization"] == "Bearer test-key"
-    assert fake_client.calls[0]["data"] == {"model": "openai/gpt-4o-mini-transcribe", "language": "en"}
+    assert fake_client.calls[0]["data"] == {"model": "openai/gpt-4o-mini-transcribe", "language": "en", "prompt": "Where to?"}
     assert fake_client.calls[0]["files"]["file"] == ("speech.webm", b"audio-bytes", "audio/webm")
 
 
@@ -72,6 +72,7 @@ async def test_openai_transcribe_audio_sends_language_hint(monkeypatch):
 
     assert result.text == "I can speak English."
     assert fake_client.calls[0]["data"]["language"] == "en"
+    assert "prompt" not in fake_client.calls[0]["data"]
 
 
 @pytest.mark.asyncio

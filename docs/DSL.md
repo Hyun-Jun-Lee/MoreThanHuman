@@ -652,7 +652,7 @@ TextContinue   = POST /api/conversations/{id}/turn/        { text, include_audio
 AudioContinue  = POST /api/conversations/{id}/turn/        multipart { audio_file, include_audio_response }
 ```
 
-`first_message`/`text`와 `audio_file`은 같은 요청에서 동시에 보낼 수 없어요. `audio_file` 요청은 백엔드가 STT로 `transcript`를 만든 뒤 기존 conversation flow에 전달해요. STT에는 새 대화 시작 시 프로필의 학습 언어, 기존 대화 이어가기 시 대화에 저장된 학습 언어를 `language` 힌트로 전달해요. 이 값은 발화 언어를 강제하지 않으며 모국어를 섞은 발화의 정확도를 보장하지 않아요. `include_audio_response=true`이면 free chat 시작, roleplay 시작, 대화 이어가기 응답의 AI 텍스트를 TTS로 변환해 `audio`에 담고, 대화 저장 이후 TTS만 실패하면 `audio_error`를 반환해 중복 메시지 재시도를 방지해요. 모바일 v1은 AI 응답을 항상 음성으로 들려주기 위해 시작/이어가기 요청 모두에서 `include_audio_response=true`를 전송해요.
+`first_message`/`text`와 `audio_file`은 같은 요청에서 동시에 보낼 수 없어요. `audio_file` 요청은 백엔드가 STT로 `transcript`를 만든 뒤 기존 conversation flow에 전달해요. STT에는 새 대화 시작 시 프로필의 학습 언어, 기존 대화 이어가기 시 대화에 저장된 학습 언어를 `language` 힌트로 전달해요. STT 문맥 v1(2026-12-18)부터 첫 음성 답변에는 선택한 첫 질문이 있으면, 이어 말하기에는 바로 앞에 저장된 AI 발화가 있으면 그 원문을 `prompt`로 함께 보내요. 이 언어 힌트는 발화 언어를 강제하지 않으며 모국어를 섞은 발화의 정확도를 보장하지 않아요. `include_audio_response=true`이면 free chat 시작, roleplay 시작, 대화 이어가기 응답의 AI 텍스트를 TTS로 변환해 `audio`에 담고, 대화 저장 이후 TTS만 실패하면 `audio_error`를 반환해 중복 메시지 재시도를 방지해요. 모바일 v1은 AI 응답을 항상 음성으로 들려주기 위해 시작/이어가기 요청 모두에서 `include_audio_response=true`를 전송해요.
 
 모바일 v1은 문법 피드백 수신에 SSE보다 polling을 우선해요. 앱은 `ConversationResponse.message_id` 또는 `MessageResponse.message_id`를 받은 뒤 `GET /api/grammar/message/{message_id}/`를 반복 호출하고, `404`를 pending 또는 접근 불가 상태로 처리해요. SSE 스트림은 실시간성이 더 중요해질 때 선택적으로 사용해요.
 
@@ -748,6 +748,8 @@ module Grammar {
 `GET /api/grammar/message/{id}/`는 현재 사용자 소유 대화에 속한 message만 조회해요. `200`은 완료된 `GrammarFeedback`, `404`는 피드백 생성 전 pending·없는 message·타 사용자 message를 의미해요. 타 사용자 message도 `404`로 숨겨 ID 존재 여부를 노출하지 않아요. 인증 헤더가 없으면 현재 `HTTPBearer` 동작에 따라 `403`, 유효하지 않은 token은 `401`로 처리해요.
 
 문법 피드백 `status`는 자연스러운 입력 `natural`, 실제 교정 `corrected`, 뜻을 알 수 없어 교정할 수 없는 입력 `uninterpretable`을 구분해요. 마지막 상태는 `has_errors=false`, 빈 교정문·오류 목록으로 저장하고 앱은 문법 평가 대신 재입력 안내를 표시해요. 문법 통계에서는 이 입력을 제외해요. 기존 행은 `has_errors` 값으로 상태를 채워요.
+
+2026-12-31 문법 평가 정책 v2: STT 오인식으로 의심되는 단어·약어·고유명사·혼합 문자 표기는 문맥으로 추측해 대체·삭제·번역하거나 오류로 집계하지 않도록 프롬프트에 명시해요. 해당 부분과 독립적으로 판단할 수 있는 문법 오류만 교정해요. 뜻을 이해할 수 있고 인식 불확실성만 있으면 원문을 보존하고 `natural`, `has_errors=false`, `errors=[]`를 반환하도록 요청해요. 이 경우 기존 통계의 평가 메시지 수에는 포함되며 오답 수에는 포함되지 않아요. 메시지 전체의 뜻을 알 수 없는 경우만 기존 `uninterpretable`을 사용해요. 별도 인식 불확실성 상태와 통계 제외 로직은 추가하지 않으며 기존에 저장된 피드백은 자동 재평가하지 않아요.
 
 독립 검사 요청 `POST /api/grammar/check/`는 `{"text":"I want go home."}` 형태예요. 통계 조회의 선택 query `time_range`는 `7d`, `30d`, `90d`, `all` 등의 기간을 사용해요.
 

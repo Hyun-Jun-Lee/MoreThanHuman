@@ -43,13 +43,14 @@ class FakeVoiceProvider:
         self.transcribe_calls = []
         self.synthesis_calls = []
 
-    async def transcribe_audio(self, *, filename: str, content_type: str, audio_bytes: bytes, language=None):
+    async def transcribe_audio(self, *, filename: str, content_type: str, audio_bytes: bytes, language=None, prompt=None):
         self.transcribe_calls.append(
             {
                 "filename": filename,
                 "content_type": content_type,
                 "audio_bytes": audio_bytes,
                 "language": language,
+                "prompt": prompt,
             }
         )
         return VoiceTranscriptionResult(text=self.transcript)
@@ -125,11 +126,12 @@ async def test_transcribe_upload_returns_non_empty_transcript(capsys):
     provider = FakeVoiceProvider(transcript="  Let's talk about travel. ")
     service = VoiceService(provider=provider)
 
-    result = await service.transcribe_upload(FakeUpload(WEBM_BYTES), language="en")
+    result = await service.transcribe_upload(FakeUpload(WEBM_BYTES), language="en", prompt="Where to?")
 
     assert result.text == "Let's talk about travel."
     assert provider.transcribe_calls[0]["filename"] == "speech.webm"
     assert provider.transcribe_calls[0]["language"] == "en"
+    assert provider.transcribe_calls[0]["prompt"] == "Where to?"
     rows = [json.loads(line) for line in capsys.readouterr().out.splitlines() if line.startswith("{")]
     upload = next(
         row for row in rows

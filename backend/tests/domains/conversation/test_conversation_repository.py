@@ -52,6 +52,33 @@ def test_prompt_history_keeps_only_six_previous_messages():
     ]
 
 
+def test_transcription_prompt_uses_only_immediately_preceding_assistant_turn():
+    repository = _repository()
+    service = ConversationService(repository)
+    owner_id, conversation_id = str(uuid4()), str(uuid4())
+    repository.db.add(ProfileModel(id=owner_id, email="voice@example.com", name="Voice"))
+    repository.db.add(ConversationModel(
+        id=conversation_id, user_id=owner_id, conversation_type=ConversationType.FREE_CHAT,
+    ))
+    repository.db.commit()
+    assert service.get_transcription_context(conversation_id, owner_id) == ("en", None)
+
+    question = "What is your favorite fast food?"
+    repository.db.add(MessageModel(
+        id=str(uuid4()), conversation_id=conversation_id, role=MessageRole.ASSISTANT, content=question,
+    ))
+    repository.db.commit()
+    assert service.get_transcription_context(conversation_id, owner_id) == ("en", question)
+    with pytest.raises(NotFoundException):
+        service.get_transcription_context(conversation_id, str(uuid4()))
+
+    repository.db.add(MessageModel(
+        id=str(uuid4()), conversation_id=conversation_id, role=MessageRole.USER, content="Burgers",
+    ))
+    repository.db.commit()
+    assert service.get_transcription_context(conversation_id, owner_id) == ("en", None)
+
+
 def test_find_all_filters_conversations_by_profile_id():
     repository = _repository()
     owner_id = str(uuid4())

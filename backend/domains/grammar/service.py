@@ -195,6 +195,24 @@ For such input return status "uninterpretable", has_errors false, corrected_sent
 Do not invent an answer from the previous AI message or topic. A meaningful topic change is not a grammar error.
 Use context only to understand genuine ellipsis, never to replace what the user said.
 For interpretable input return status "corrected" only for actual language errors, otherwise "natural".
+
+TRANSCRIPTION UNCERTAINTY RULES (take priority over wording and naturalness corrections):
+You only have text, not the original audio. You cannot verify a speech-recognition substitution.
+Do not count suspected transcription mistakes as language errors or guess the intended word from context.
+Preserve uncertain words, acronyms, proper names, and mixed-script terms exactly as written;
+do not replace, delete, translate, or invent a spelling for them in corrected_sentence or errors.
+An unfamiliar term alone does not make the whole sentence uninterpretable.
+Correct only clear language errors that can be established independently of the uncertain term.
+If uncertainty is the only issue in an otherwise interpretable sentence, return status "natural",
+has_errors false, errors [], and corrected_sentence identical to the user's response.
+Use "uninterpretable" only when the message as a whole has no recoverable meaning.
+Examples:
+- "Do you prefer coffee with FCC or without it?": preserve FCC; do not guess caffeine or acidity;
+  return natural with no errors.
+- "Hello, four years or to go?": a suspected transcription substitution alone is not a grammar error;
+  preserve the input and return natural with no errors rather than guessing "for here".
+- "I want 플레이트이트.": preserve the mixed-script term; do not invent "Plateate"; no errors.
+- "He want FCC.": correct only "want" to "wants"; preserve FCC and report only subject-verb agreement.
 """
 
         if language_context.target_language == LanguageCode.KOREAN:
@@ -254,10 +272,7 @@ User's response: "{text}"
 
 CRITICAL CORRECTION RULES:
 1. Correct only interpretable input while preserving the user's expressed meaning; natural short answers need no correction
-2. If a word seems out of place or makes no sense, consider it might be:
-   - A speech recognition substitution (e.g., "know" might be "now")
-   - Should be removed entirely
-   - Part of a different intended phrase
+2. Apply the transcription uncertainty rules above before making any wording correction.
 3. Do not correct, mention, or create errors for uppercase/lowercase capitalization.
    Speech transcripts may not preserve capitalization, so ignore sentence starts, "i" vs "I",
    proper nouns, names, acronyms, and titles.
@@ -269,9 +284,8 @@ CRITICAL CORRECTION RULES:
    - fillers, hesitations, repeated words, or self-corrections that do not block meaning
 5. When writing corrected_sentence, preserve the user's original capitalization and punctuation unless the text changes
    for a non-capitalization grammar, wording, or meaning reason.
-6. Fix only non-formatting errors to create a natural, meaningful sentence
+6. Fix only clear non-formatting language errors without changing the user's expressed meaning
 7. Examples:
-   - "hi know i want seat of mine" → "hi i want my seat" (remove nonsensical "know")
    - "what you think where is best" → "what do you think is the best" (fix question structure)
    - "other groups you know" → "what other groups do you know" (add missing question word)
 

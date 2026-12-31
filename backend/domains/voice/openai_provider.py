@@ -34,12 +34,15 @@ class OpenAIVoiceProvider(VoiceProvider):
         content_type: str,
         audio_bytes: bytes,
         language: str | None = None,
+        prompt: str | None = None,
     ) -> VoiceTranscriptionResult:
         """OpenAI STT API 호출"""
         files = {"file": (filename, audio_bytes, content_type)}
         data = {"model": settings.stt_model}
         if language:
             data["language"] = language
+        if prompt:
+            data["prompt"] = prompt
 
         try:
             response = await self.http_client.post(

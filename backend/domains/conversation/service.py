@@ -538,6 +538,13 @@ class ConversationService:
             update={"locked": access_enabled and self.repository.db.get(ProfileModel, user_id).is_guest and not conversation.slot_active}
         )
 
+    def get_transcription_context(self, conversation_id: str, user_id: str) -> tuple[str, str | None]:
+        conversation = self.get_conversation(conversation_id, user_id)
+        recent = self.repository.get_recent_messages(conversation_id, turn_count=1)
+        previous = recent[-1] if recent else None
+        prompt = previous.content if previous and previous.role == MessageRole.ASSISTANT else None
+        return conversation.language.target_language.value, prompt
+
     def get_access(self, user_id: str) -> dict:
         with latency_span("access_summary"):
             return self.repository.access_summary(user_id, enabled=settings.conversation_access_enabled)
