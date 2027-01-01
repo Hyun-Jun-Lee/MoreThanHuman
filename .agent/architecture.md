@@ -227,7 +227,7 @@ domains/{name}/
 [Flutter 앱] → Conversation composer 텍스트/음성 전송
              → POST /api/conversations/{conversation_id}/turn/
              → text 또는 audio_file 중 하나 전달
-             → audio_file이면 VoiceService → OpenRouter/OpenAI STT provider → transcript 생성 (STT 문맥 v1: 선택한 첫 질문 또는 직전 AI 발화를 prompt로 전달)
+             → audio_file이면 VoiceService → OpenRouter/OpenAI STT provider → transcript 생성 (STT 문맥 v2, 2027-01-01: 선택한 첫 질문 또는 직전 AI 발화를 prompt로 전달하고, ko→en에는 영어 철자 표기·발화 보존·교정 금지 지침 추가)
              → ConversationService.continue_conversation(transcript 또는 text, conversation language snapshot)
              → include_audio_response=true이면 VoiceService → OpenRouter/OpenAI TTS provider
              → Response { transcript, response, audio?, audio_error? }

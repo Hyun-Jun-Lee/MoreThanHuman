@@ -12,6 +12,7 @@ from domains.conversation.models import ConversationModel, MessageModel
 from domains.conversation.repository import ConversationRepository
 from domains.conversation.service import ConversationService
 from shared.exceptions import NotFoundException
+from shared.language import LearningLanguageContext
 
 
 def _repository():
@@ -61,14 +62,21 @@ def test_transcription_prompt_uses_only_immediately_preceding_assistant_turn():
         id=conversation_id, user_id=owner_id, conversation_type=ConversationType.FREE_CHAT,
     ))
     repository.db.commit()
-    assert service.get_transcription_context(conversation_id, owner_id) == ("en", None)
+    language, instructions = service.get_transcription_context(conversation_id, owner_id)
+    assert language == "en"
+    assert "영어 회화를 연습하는 한국어 모국어 화자의 녹음입니다." in instructions
+    assert "통상적인 영어 철자로 표기하세요." in instructions
+    assert "문법 오류·반복·미완성 표현은 그대로 보존하세요." in instructions
+    assert "내용을 교정하거나 보충하지 마세요." in instructions
 
     question = "What is your favorite fast food?"
     repository.db.add(MessageModel(
         id=str(uuid4()), conversation_id=conversation_id, role=MessageRole.ASSISTANT, content=question,
     ))
     repository.db.commit()
-    assert service.get_transcription_context(conversation_id, owner_id) == ("en", question)
+    assert service.get_transcription_context(conversation_id, owner_id) == (
+        "en", f"{instructions}\n\n대화 문맥:\n{question}",
+    )
     with pytest.raises(NotFoundException):
         service.get_transcription_context(conversation_id, str(uuid4()))
 
@@ -76,7 +84,14 @@ def test_transcription_prompt_uses_only_immediately_preceding_assistant_turn():
         id=str(uuid4()), conversation_id=conversation_id, role=MessageRole.USER, content="Burgers",
     ))
     repository.db.commit()
-    assert service.get_transcription_context(conversation_id, owner_id) == ("en", None)
+    assert service.get_transcription_context(conversation_id, owner_id) == ("en", instructions)
+
+
+@pytest.mark.parametrize("native,target", [("en", "ko"), ("zh", "en"), ("zh", "ko")])
+@pytest.mark.parametrize("context", [None, "What would you like?"])
+def test_transcription_instructions_do_not_change_other_language_pairs(native, target, context):
+    language = LearningLanguageContext(native_language=native, target_language=target)
+    assert ConversationService.build_transcription_prompt(language, context) == context
 
 
 def test_find_all_filters_conversations_by_profile_id():

@@ -4,6 +4,7 @@ from uuid import uuid4
 import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
+from fastapi.responses import JSONResponse
 
 from domains.auth.dependencies import get_current_profile, get_current_user
 from domains.conversation.enums import ConversationType
@@ -302,6 +303,42 @@ def test_multimodal_turn_maps_stt_external_failure_to_502():
     assert response.status_code == 502
     assert response.json()["detail"] == "STT failed"
     assert conversation_service.continued == []
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("question", [None, "What coffee do you recommend?"])
+def test_english_audio_start_adds_spelling_instructions_with_optional_context(monkeypatch, stream, question):
+    conversation_service = FakeConversationService()
+    voice_service = FakeVoiceService()
+    app = _conversation_app_with_overrides(conversation_service, voice_service)
+    profile = lambda: SimpleNamespace(id="user-1", language=LearningLanguageContext())
+    app.dependency_overrides[get_current_user] = profile
+    app.dependency_overrides[get_current_profile] = profile
+    if stream:
+        conversation_service.http_client = None
+        conversation_service.background_tasks = None
+        monkeypatch.setattr("domains.conversation.router._prepare_stream_or_http_error", lambda **kwargs: kwargs)
+        monkeypatch.setattr(
+            "domains.conversation.router._prepared_stream_response",
+            lambda prepared, **kwargs: JSONResponse({"text": prepared["input_data"]["text"]}),
+        )
+    response = TestClient(app).post(
+        "/api/conversations/start/free-chat/stream/" if stream else "/api/conversations/start/free-chat/",
+        headers={"Idempotency-Key": str(uuid4())},
+        data={"selected_question": question} if question else {},
+        files={"audio_file": ("speech.webm", b"fake audio", "audio/webm")},
+    )
+
+    assert response.status_code == 200
+    transcription = voice_service.resolved_inputs[0]
+    assert transcription["language"] == "en"
+    assert transcription["prompt"].startswith("영어 회화를 연습하는 한국어 모국어 화자의 녹음입니다.")
+    assert "통상적인 영어 철자로 표기하세요." in transcription["prompt"]
+    assert "내용을 교정하거나 보충하지 마세요." in transcription["prompt"]
+    if question:
+        assert transcription["prompt"].endswith(question)
+    else:
+        assert "대화 문맥:" not in transcription["prompt"]
 
 
 def test_free_chat_start_accepts_audio_input_with_topic_prep_fields():

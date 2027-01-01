@@ -538,12 +538,29 @@ class ConversationService:
             update={"locked": access_enabled and self.repository.db.get(ProfileModel, user_id).is_guest and not conversation.slot_active}
         )
 
+    @staticmethod
+    def build_transcription_prompt(
+        language_context: LearningLanguageContext, context: str | None = None,
+    ) -> str | None:
+        """한국어 모국어 영어 학습자의 표기 지침에 기존 대화 문맥을 붙여요."""
+        if language_context.pair_code != "ko-en":
+            return context
+        instructions = (
+            "영어 회화를 연습하는 한국어 모국어 화자의 녹음입니다.\n"
+            "영어로 말한 단어와 영어 문장 안의 외래어는 한국어 억양이 있더라도 통상적인 영어 철자로 표기하세요.\n"
+            "문법 오류·반복·미완성 표현은 그대로 보존하세요. 내용을 교정하거나 보충하지 마세요."
+        )
+        return f"{instructions}\n\n대화 문맥:\n{context}" if context else instructions
+
     def get_transcription_context(self, conversation_id: str, user_id: str) -> tuple[str, str | None]:
         conversation = self.get_conversation(conversation_id, user_id)
         recent = self.repository.get_recent_messages(conversation_id, turn_count=1)
         previous = recent[-1] if recent else None
         prompt = previous.content if previous and previous.role == MessageRole.ASSISTANT else None
-        return conversation.language.target_language.value, prompt
+        return (
+            conversation.language.target_language.value,
+            self.build_transcription_prompt(conversation.language, prompt),
+        )
 
     def get_access(self, user_id: str) -> dict:
         with latency_span("access_summary"):

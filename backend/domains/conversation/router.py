@@ -530,7 +530,9 @@ async def start_free_chat_conversation(
             text=request.first_message,
             audio_file=audio_file,
             language=ensure_language_context(current_user.language).target_language.value,
-            prompt=request.selected_question,
+            prompt=ConversationService.build_transcription_prompt(
+                ensure_language_context(current_user.language), request.selected_question,
+            ),
         )
         response = await service.start_free_chat_conversation(
             first_message,
@@ -761,7 +763,9 @@ async def start_free_chat_stream(
             input_mode, first_message = await voice_service.resolve_input_text(
                 text=body.first_message, audio_file=audio_file,
                 language=ensure_language_context(current_user.language).target_language.value,
-                prompt=body.selected_question,
+                prompt=ConversationService.build_transcription_prompt(
+                    ensure_language_context(current_user.language), body.selected_question,
+                ),
             )
     except ValidationError as error:
         raise _validation_error_response(error) from error
